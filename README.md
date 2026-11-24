@@ -35,8 +35,8 @@ The main theorems are in [`GapSum.lean`](lean/GapSum.lean). They assume the veri
 To evaluate the finite recurrence with native Lean, first run `lake build`, then:
 
 ```sh
-lean_bin=$(lake env which lean)
-leanc_bin=$(lake env which leanc)
+lean_bin=$(lake env sh -c 'command -v lean')
+leanc_bin=$(lake env sh -c 'command -v leanc')
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 "$lean_bin" --root=lean -o "$tmpdir/GapSumRecurrence.olean" -c "$tmpdir/GapSumRecurrence.c" lean/GapSumRecurrence.lean
