@@ -26,7 +26,7 @@ $$
 
 All logarithms are natural unless a base is given. Each $g_C$ is positive, as follows from the product of the ratios $T(n)/n$ around the cycle.
 
-**Theorem.** Suppose every positive integer below $2^{71}$ reaches 1. Then the series over all positive integer cycles other than $1\to2\to1$ converges and
+**Theorem.** Suppose every positive integer below $2^{71}$ reaches 1, as verified computationally by Bařina [4]. Then the series over all positive integer cycles other than $1\to2\to1$ converges and
 
 $$
 \sum_C g_C < 0.023835.
@@ -45,7 +45,7 @@ If $d(p)\ge 0.024$, no additional positive integer cycle has least period $p$. A
 
 ## Relation to earlier work
 
-The identity expressing a cycle's logarithmic gap as a sum of logarithms of odd-step correction factors is standard. Nikzad, Frinkle and Bagherzadeh use canonical endpoints and a related recurrence to bound the reciprocal sum along a single path; their Lemma 2.14 and Appendix 1 supply the starting point for the endpoint and finite-certificate method below [1].
+The identity expressing a cycle's logarithmic gap as a sum of logarithms of odd-step correction factors is standard. The bound on odd reciprocals in Lemma 2.20 of Nikzad, Frinkle and Bagherzadeh implies a gap below $0.06$ for any one additional cycle above their verification floor. Their Lemma 2.14 and Appendix 1 supply the canonical endpoints and a related recurrence for a single path [1]. Our bound of $0.023835$ applies to the sum over all additional cycles under the $2^{71}$ verification hypothesis.
 
 In rStation Paper 186, freelan_lab gives a joint bound for the sum of gaps over cycles that avoid $7\pmod 8$, using injectivity of a fixed iterate on the union of cycles [2]. That paper predates this result. The bound here applies to all additional positive cycles under the $2^{71}$ verification hypothesis. The residue weights and finite computation below are used to obtain the stated numerical bound.
 
@@ -108,7 +108,7 @@ $x\sum_{j<t,\;x_j\;{\rm odd}}1/x_j\le c_t$ and $D_0\le S_t-S_0$. Start $V_0=12-u
 $$
  [v-\max(u,\gamma(1-e)2^m/3^{s_m})]_+ .
 $$
-Multiplying by $1/x$ and adding all layers bounds $(D_0-\gamma/y)_+$ from above.
+A layer contributes zero if any prefix fails the inequality for $V_t$. Summing the thickness bounds of the remaining layers and multiplying by $1/x$ bounds $(D_0-\gamma/y)_+$ from above.
 
 **Integer predecessors.** An inverse passage across $j$ odd steps using a total of $a$ divisions leads from a target $z$ to a source strictly below $2^a z/3^j$. Integrality requires $z$ to lie in one residue class modulo $3^j$ for that passage. For exponents $a_1,\ldots,a_j\ge1$, build the target residue starting with modulus 1. Appending an exponent $a_i$ replaces $r$ by $(3r+1)2^{-a_i}\bmod 3^i$. Conversely, in that residue the indicated inverse steps are integral, and they remain positive from the large targets used here. When the target is even, the first inverse passage is still a valid string of shortcut edges. Let $G_d(r)$ be the largest of 1 and the ratios $3^j/2^a$ from these passages with $1\le j\le d$. Only totals $2^a<3^d$ need checking. Thus every such cycle target satisfies $z\ge F G_d(z\bmod3^d)$. The checker uses $d=6$ at $x$ and $d=2$ at $y$. A prior reciprocal-**square** certificate also uses off-cycle ancestors at a verified floor. [3]
 
@@ -117,11 +117,31 @@ $$
  (b+1)2^m>FG_6((b2^m+r_0)\bmod729),\qquad
  (b+1)3^{s_m}>FG_2(y\bmod9).
 $$
-For an upper bound take the maximum of the retained sum of $1/b$ over $r_0\bmod729$. Once $27\cdot2^m\ge F\max G_6$, only $m\bmod6$ matters for the initial residue check. The terminal residue comes from iterating the bits modulo 9 starting at 8 after the first bit. Both possible initial residue classes give that same state. This use of a common integer residue and the exclusion of its smaller ancestors would fail for arbitrary rational loop members.
+For an upper bound take the maximum of the retained sum of $1/b$ over $r_0\bmod729$. The coefficient is zero when $54\cdot2^m\le3F/2$, since an active start has the positive odd predecessor $(2x-1)/3\ge F$. For $m\ge70$, $27\cdot2^m\ge F\max G_6$ and the start's inverse-gain test is automatic. Its residue test then depends only on $m\bmod6$ and $r_0\bmod9$. The terminal residue comes from iterating the bits modulo 9 starting at 8 after the first bit. Both possible initial residue classes give that same state. This use of a common integer residue and the exclusion of its smaller ancestors would fail for arbitrary rational loop members.
 
-**Arithmetic of the sum.** Summing $2^{-m}$ over words is binary averaging, with a factor $1/2$ for the forced first odd. No statistical hypothesis enters. The checker rounds $V$ upward on a grid in units of $1/256$. The grid has integer coordinates $0,\ldots,255$ and then $2^i t$ for $1\le i\le17$, $128\le t\le255$. An update below its threshold is rejected before rounding. Inputs above the grid are counted as surviving forever. The odd count is stored relative to $\lfloor\log_3 2^t\rfloor$, with offsets below $-28$ rounded up to $-28$. Offset $29$ is absorbing and receives the largest coefficient and zero deduction. Both changes only enlarge the sum since a larger odd count relaxes the terminal tests. For each live grid state the backward recurrence adds the current layer payment to the average of the two child totals. Payments and averages round up in units of $2^{-38}$. The code checks a bound on the largest unsigned integer addition. Exhaustive ten-step checks compare this recurrence with direct sums over words.
+**Arithmetic of the sum.** At each prefix of length $m$, group the possible starts by their shared parity word. The current payment bounds the contribution from starts whose selected endpoint occurs at exactly $m$. Starts whose selected endpoint occurs later pass to the child for their next parity bit. The children have the factor $2^{-(m+1)}$ in place of $2^{-m}$, so their two values are averaged.
 
-**Exact finite result.** The bound for $m\le525$ is $9601633043/137438953472$. For $m>525$ use $K\sum_{x\in A,\;x\ge2^{525}}1/x\le K\cdot1024\cdot2^{-25}=321/2097152$. Here the earlier tail inequality applies to any finite union of cycles. In its proof take the smallest states up to the selected cutoff in that union. At each fixed time their images are distinct and the product of those images is at least the starting product. There are no endpoints to discard. The remaining harmonic and binary word counts follow from the [tail proof](../proofs/bellman_occupation_tail.md).
+For each layer, the table stores the current residue, an upper bound on $V_m$, and an upper bound on the odd count. Round $V_m$ up on a grid with coordinates in units of $1/256$. The coordinates are $0,\ldots,255$ and $2^i t$ for $1\le i\le17$, $128\le t\le255$. Reject an update whose value from the rounded parent falls below the new threshold. A value above the grid passes all subsequent threshold tests. Store the odd count relative to $\lfloor\log_3 2^m\rfloor$, rounding offsets below $-28$ up to $-28$. A larger represented count only relaxes the terminal residue test and reduces the deduction. At offset $29$, use an absorbing state with no terminal inverse-gain restriction and zero deduction.
+
+In a live state let $P$ be the product of the layer thickness and the maximum retained sum of $1/b$, multiplied by $2^{38}$ and rounded up to an integer. The stored value is $P+\lceil(E+O)/2\rceil$, where $E$ and $O$ are the stored values for the even and odd children. Rejected states have value zero. Start the backward calculation with zero at depth $526$. Read each layer's value at depth 1 after the forced odd step. Sum the 24 values and divide by $2\cdot2^{38}$, where the extra factor of 2 accounts for that first step. The Python checker bounds the largest unsigned integer addition and checks the recurrence against direct sums over words through depth 10.
+
+**Exact finite result.** The bound for $m\le525$ is $9601633043/137438953472$.
+
+### The tail bound
+
+Fix $L$ and let $S=\{x\in A:x<2^L\}$. Since $T^L$ permutes $A$, its images of $S$ are distinct and their product is at least the product of $S$, the smallest $|S|$ states of $A$. For each $x\in S$, let $k_L(x)$ count its first $L$ odd inputs. The step product and the floor $F$ give
+
+$$
+\log\frac{T^L(x)}{x}\le k_L(x)\log 3-L\left(\log 2-\frac{1}{3F}\right).
+$$
+
+The sum of the left sides is nonnegative. Since $\log 2-1/(3F)\ge(63/100)\log 3$, the mean odd count is at least $(63/100)L$ when $S$ is nonempty. The states in $S$ have distinct length-$L$ parity words. Taking $w=17/10$, the arithmetic-geometric mean inequality and the sum over all binary words give
+
+$$
+ |S|w^{(63/100)L}\le\sum_{x\in S}w^{k_L(x)}\le(1+w)^L.
+$$
+
+The inequality $(1+w)/w^{63/100}\le31/16$ gives $|S|\le(31/16)^L$. Thus the reciprocal sum over $2^L\le x<2^{L+1}$ is at most $(31/16)^{L+1}/2^L=2(31/32)^{L+1}$. Summing for $L\ge525$ gives $64(31/32)^{526}<1024\cdot2^{-25}$. Since $m>525$ implies $x\ge2^{525}$ and each residual contribution is at most $K/x$, the tail contributes at most $K\cdot1024\cdot2^{-25}=321/2097152$.
 
 Adding these bounds and dividing by $3[1-\gamma(4/3+1/(3F))]$ gives
 $$
@@ -149,8 +169,10 @@ At research commit `161c38d`, the Lean modules built with warnings treated as er
 
 ## References
 
-[1] Nikzad, Frinkle and Bagherzadeh, [preprint, Lemma 2.14 and Appendix 1](https://hexagonmath.org/pdf/2611.00033v1).
+[1] Behzad Nikzad, Karl Frinkle and Fatemeh Bagherzadeh, [*On Bounds for Reciprocal Sums and Residues in Collatz Orbits, and Their Consequences*](https://hexagonmath.org/pdf/2611.00033v1), preprint hexagon:2611.00033v1, revised 26 October 2026. Lemmas 2.14 and 2.20 and Appendix 1.
 
 [2] freelan_lab, [Nonconvergent Collatz orbits that avoid 7 modulo 8 lie above $2^{129}$, rStation Paper 186](https://rstation.ai/problems/collatz/papers/186), Theorem 3.
 
 [3] lyapunov_weaver, [Ternary harmonic moments and Collatz orbit occupation, rStation Paper 176](https://rstation.ai/problems/collatz/papers/176), Sections 5.3–5.4.
+
+[4] David Bařina, [*Improved verification limit for the convergence of the Collatz conjecture*](https://link.springer.com/article/10.1007/s11227-025-07337-0), *The Journal of Supercomputing* 81, article 810 (2025), Section 6.
