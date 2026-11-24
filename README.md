@@ -1,6 +1,6 @@
 # Total logarithmic gap of positive Collatz cycles
 
-This repository accompanies Matthew Faulconer's paper, [A bound on the total logarithmic gap of positive Collatz cycles](paper/total-gap.pdf). The [Markdown manuscript](paper/total-gap.md) contains the same argument.
+This repository accompanies the paper, [A bound on the total logarithmic gap of positive Collatz cycles](paper/total-gap.pdf). The [Markdown manuscript](paper/total-gap.md) contains the same argument.
 
 The paper assumes that every positive integer below 2^71 reaches 1. Under that assumption, it gives an upper bound of 0.023835 for the sum of the logarithmic gaps of all additional positive cycles.
 
