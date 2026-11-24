@@ -13,7 +13,7 @@ The paper assumes that every positive integer below 2^71 reaches 1. Under that a
 
 ## Run the calculation
 
-With Python 3 and NumPy installed, run:
+With Python 3.9 or later and NumPy installed, run:
 
 ```sh
 python3 code/loop_cycle_mass.py
@@ -31,3 +31,15 @@ lake build
 ```
 
 The main theorems are in [`GapSum.lean`](lean/GapSum.lean). They assume the verification below 2^71 and a rational inequality for the finite recurrence. Native Lean and Python computed the same rational value; the Lean kernel has not evaluated that inequality. See the paper's verification section for the details.
+
+To evaluate the finite recurrence with native Lean, first run `lake build`, then:
+
+```sh
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+lake env lean --root=lean -c "$tmpdir/GapSumRecurrence.c" lean/GapSumRecurrence.lean
+lake env leanc -O3 -fPIC -shared -DLEAN_EXPORTING -o "$tmpdir/libGapSumRecurrence.so" "$tmpdir/GapSumRecurrence.c"
+lake env lean --plugin="$tmpdir/libGapSumRecurrence.so" lean/CheckBound.lean
+```
+
+This prints `9601633043/137438953472` and `true`. The evaluation uses Lean's compiler and runtime. The package does not include a runner for the earlier entry-by-entry comparison of the two implementations.
