@@ -1,0 +1,63 @@
+name = "total_gap"
+version = "0.1.0"
+defaultTargets = ["GapSum"]
+
+[leanOptions]
+warningAsError = true
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.35.0"
+
+[[lean_lib]]
+name = "CombinedWindows"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "GapSum"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "GapSumRecurrence"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "GapSumRecurrenceSound"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "GeneralMerger"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "IndependentMerger"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "MersenneMerger"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Node_LongLap"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "P004FixedBlock"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "P006ActualCycle"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "ParityWindows"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Skeleton_A_CycleEscape"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Verified"
+srcDir = "lean"
