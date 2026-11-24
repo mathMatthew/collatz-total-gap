@@ -35,11 +35,13 @@ The main theorems are in [`GapSum.lean`](lean/GapSum.lean). They assume the veri
 To evaluate the finite recurrence with native Lean, first run `lake build`, then:
 
 ```sh
+lean_bin=$(lake env which lean)
+leanc_bin=$(lake env which leanc)
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
-lean --root=lean -o "$tmpdir/GapSumRecurrence.olean" -c "$tmpdir/GapSumRecurrence.c" lean/GapSumRecurrence.lean
-leanc -O3 -fPIC -shared -DLEAN_EXPORTING -o "$tmpdir/libGapSumRecurrence.so" "$tmpdir/GapSumRecurrence.c"
-LEAN_PATH="$tmpdir" lean --plugin="$tmpdir/libGapSumRecurrence.so" lean/CheckBound.lean
+"$lean_bin" --root=lean -o "$tmpdir/GapSumRecurrence.olean" -c "$tmpdir/GapSumRecurrence.c" lean/GapSumRecurrence.lean
+"$leanc_bin" -O3 -fPIC -shared -DLEAN_EXPORTING -o "$tmpdir/libGapSumRecurrence.so" "$tmpdir/GapSumRecurrence.c"
+LEAN_PATH="$tmpdir" "$lean_bin" --plugin="$tmpdir/libGapSumRecurrence.so" lean/CheckBound.lean
 ```
 
 This prints a pair containing the fraction `9601633043/137438953472` and `true`. The evaluation uses Lean's compiler and runtime. The package does not include a runner for the earlier entry-by-entry comparison of the two implementations.
