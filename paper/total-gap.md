@@ -165,7 +165,7 @@ $$
 
 The Lean definition of `recurrenceBound` specifies the finite computation described above. Lean proves that this inequality implies the finite certificate. The kernel has not evaluated the inequality: an attempted reduction exceeded the available memory. Native Lean and a Python implementation both computed the fraction on the right. They agreed on all 24 layer numerators and all 738 inverse-gain entries. The native Lean calculation uses Lean's compiler and runtime. The Python program uses exact rational and fixed-point integer arithmetic for the certificate.
 
-We built the accompanying Lean modules with warnings treated as errors and replayed them with `leanchecker`. The theorem assumes the $2^{71}$ verification; that verification was not reproduced by the Lean proof. The [Python checker](../code/loop_cycle_mass.py), [Lean recurrence](../lean/GapSumRecurrence.lean), [recurrence proof](../lean/GapSumRecurrenceSound.lean), [main theorem](../lean/GapSum.lean), and build instructions are included with this paper.
+We built the accompanying Lean modules with warnings treated as errors and replayed them with `leanchecker`. The theorem assumes the $2^{71}$ verification; that verification was not reproduced by the Lean proof. The `collatz-total-gap` repository contains the [Python checker](../code/loop_cycle_mass.py), [Lean formalization](../lean/), and [build instructions](../README.md).
 
 ## References
 
