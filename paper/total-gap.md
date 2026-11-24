@@ -129,7 +129,7 @@ In a live state let $P$ be the product of the layer thickness and the maximum re
 
 ### The tail bound
 
-Fix $L$ and let $S=\{x\in A:x<2^L\}$. Since $T^L$ permutes $A$, its images of $S$ are distinct and their product is at least the product of $S$, the smallest $|S|$ states of $A$. For each $x\in S$, let $k_L(x)$ count its first $L$ odd inputs. The step product and the floor $F$ give
+Fix $L$ and let $S=\{x\in A:x<2^L\}$. Since $T^L$ permutes $A$, its images of $S$ are distinct and their product is at least the product of $S$, the smallest $|S|$ states of $A$. For each $x\in S$, let $k_L(x)$ count the odd inputs among its first $L$ shortcut steps. The step product and the floor $F$ give
 
 $$
 \log\frac{T^L(x)}{x}\le k_L(x)\log 3-L\left(\log 2-\frac{1}{3F}\right).
@@ -165,7 +165,7 @@ $$
 
 The Lean definition of `recurrenceBound` specifies the finite computation described above. Lean proves that this inequality implies the finite certificate. The kernel has not evaluated the inequality: an attempted reduction exceeded the available memory. Native Lean and a Python implementation both computed the fraction on the right. They agreed on all 24 layer numerators and all 738 inverse-gain entries. The native Lean calculation uses Lean's compiler and runtime. The Python program uses exact rational and fixed-point integer arithmetic for the certificate.
 
-We built the accompanying Lean modules with warnings treated as errors and replayed them with `leanchecker`. The theorem assumes the $2^{71}$ verification; that verification was not reproduced by the Lean proof. The `collatz-total-gap` repository contains the [Python checker](../code/loop_cycle_mass.py), [Lean formalization](../lean/), and [build instructions](../README.md).
+We built the accompanying Lean modules with warnings treated as errors and replayed them with `leanchecker`. The theorem assumes the $2^{71}$ verification; that verification was not reproduced by the Lean proof. The Python checker, Lean formalization, and build instructions are available in the [collatz-total-gap repository, version 0.1.0](https://github.com/mathMatthew/collatz-total-gap/tree/v0.1.0).
 
 ## References
 
