@@ -567,4 +567,538 @@ theorem partner_capacity_sum {S : Finset ℕ} {s : ℕ}
     _ = (∑ x ∈ S, 1/(digit x:ℝ)) / 2^s := by rw [sum_div]
     _ ≤ _ := div_le_div_of_nonneg_right hweight p_pow.le
 
+/-! ### Groups of starts with a common parity prefix -/
+
+/-- A start dropped by the pairing: its tag at its own shell is 2 and the shell is at least 72. -/
+def Dropped (x : ℕ) : Prop := (wordTag (shellLength x) x).val = 2 ∧ 72 ≤ shellLength x
+
+def NormalStart (j x : ℕ) : Prop :=
+  StartOK x ∧ viableTo (shellLength x) x j ∧ ¬ Dropped x
+
+/-- A partner, tested only up to two steps before its shell length. -/
+def PartnerStart (j x : ℕ) : Prop :=
+  StartOK x ∧ 71 ≤ shellLength x ∧ (x % 27 = 8 ∨ x % 27 = 26) ∧ PartnerWord x ∧
+    viableTo (shellLength x - 2) x j
+
+structure Group (UN UB : Finset ℕ) (j m : ℕ) (t : RecTag) (r : RecResidue) (c : RecColumn)
+    (g : PGrid) : Prop where
+  normal : ∀ x ∈ UN, NormalStart j x ∧ m ≤ shellLength x ∧
+    Paired.GridCovers g (unrounded j m x)
+  partner : ∀ x ∈ UB, PartnerStart j x ∧ m ≤ shellLength x ∧
+    (m + 2 ≤ shellLength x → Paired.GridCovers g (unrounded j m x))
+  common : ∀ x ∈ UN ∪ UB, StartOK x ∧ iterate m x % 9 = Recurrence.residue r ∧
+    Recurrence.ColumnCovers m c (oddCount m x) ∧ wordTag m x = t
+  pre : ∀ x ∈ UN ∪ UB, ∀ y ∈ UN ∪ UB, SameParityPrefix m x y
+  disj : Disjoint UN UB
+
+theorem viableTo_threshold {w x j m : ℕ} (hv : viableTo w x j) (hm : 0 < m)
+    (hb : m ≤ w) {r : RecResidue} (hr : iterate m x % 9 = Recurrence.residue r) :
+    ((Recurrence.potential r * (1-Recurrence.slack) : ℚ) : ℝ) ≤ unrounded j m x := by
+  have h := hv m hm hb
+  rw [Rat.cast_mul, Rat.cast_sub, Rat.cast_one, recurrence_slack_cast, potential_cast hr, mul_comm]
+  exact h
+
+theorem group_child {UN UB : Finset ℕ} {j m : ℕ} {t : RecTag} {r : RecResidue} {c : RecColumn}
+    {g : PGrid} (hG : Group UN UB j m t r c g) (b : Bool) :
+    Group (UN.filter fun x => m < shellLength x ∧ iterate m x % 2 = b.toNat)
+      (UB.filter fun x => m < shellLength x ∧ iterate m x % 2 = b.toNat) j (m+1)
+      (Paired.tagAfter m t b) (Recurrence.residueAfter r b)
+      (Recurrence.columnAfter (Recurrence.ref (m+1) - Recurrence.ref m) c b)
+      (Paired.gridAfter r b g) := by
+  have hres (x : ℕ) (hx : x ∈ UN ∪ UB) (hb : iterate m x % 2 = b.toNat) :
+      iterate (m+1) x % 9 = Recurrence.residue (Recurrence.residueAfter r b) :=
+    Recurrence.step_residue (hG.common x hx).2.1 b hb
+  have hmem (x : ℕ)
+      (hx : x ∈ (UN.filter fun x => m < shellLength x ∧ iterate m x % 2 = b.toNat) ∪
+        (UB.filter fun x => m < shellLength x ∧ iterate m x % 2 = b.toNat)) :
+      x ∈ UN ∪ UB ∧ iterate m x % 2 = b.toNat := by
+    rw [← filter_union] at hx
+    exact ⟨(mem_filter.mp hx).1, (mem_filter.mp hx).2.2⟩
+  constructor
+  · intro x hx
+    obtain ⟨hxU, hm, hb⟩ := mem_filter.mp hx
+    obtain ⟨hns, _, hg⟩ := hG.normal x hxU
+    exact ⟨hns, hm, Paired.grid_next b hg (unrounded_step j m x b hb)
+      (viableTo_threshold hns.2.1 (by omega) hm (hres x (mem_union_left _ hxU) hb))⟩
+  · intro x hx
+    obtain ⟨hxU, hm, hb⟩ := mem_filter.mp hx
+    obtain ⟨hps, _, hg⟩ := hG.partner x hxU
+    exact ⟨hps, hm, fun h3 => Paired.grid_next b (hg (by omega)) (unrounded_step j m x b hb)
+      (viableTo_threshold hps.2.2.2.2 (by omega) (by omega)
+        (hres x (mem_union_right _ hxU) hb))⟩
+  · intro x hx
+    obtain ⟨hxU, hb⟩ := hmem x hx
+    obtain ⟨hok, hr, hc, ht⟩ := hG.common x hxU
+    refine ⟨hok, hres x hxU hb, ?_, ?_⟩
+    · rw [oddCount_step m x b hb]
+      exact Recurrence.column_next hc b
+    · rw [wordTag_succ m x b hb, ht]
+  · intro x hx y hy i hi
+    obtain ⟨hxU, hxb⟩ := hmem x hx
+    obtain ⟨hyU, hyb⟩ := hmem y hy
+    by_cases h : i < m
+    · exact hG.pre x hxU y hyU i h
+    · rw [show i = m by omega, hxb, hyb]
+  · exact disjoint_filter_filter hG.disj
+
+/-! ### Payments -/
+
+noncomputable def widthR : ℝ := maxCharge / 24
+
+theorem width_cast : ((Paired.width : ℚ) : ℝ) = widthR := by
+  norm_num [Paired.width, Recurrence.layerCount, widthR, maxCharge]
+
+theorem widthR_pos : 0 < widthR := by norm_num [widthR, maxCharge]
+
+noncomputable def part (m : ℕ) : ℝ := ((Paired.partnered m : ℚ) : ℝ)
+
+theorem part_nonneg (m : ℕ) : 0 ≤ part m := by
+  unfold part
+  exact_mod_cast Paired.partnered_nonneg m
+
+/-- The partnered weight of shell `m`, when that shell is prepaid. -/
+noncomputable def gate (m : ℕ) : ℝ := if 71 ≤ m ∧ m ≤ 525 then part m else 0
+
+theorem gate_nonneg (m : ℕ) : 0 ≤ gate m := by
+  unfold gate
+  split
+  · exact part_nonneg m
+  · exact le_rfl
+
+/-- What a group with tag 3 has been paid in advance, from one and two steps above. -/
+noncomputable def prepaid (t : RecTag) (m : ℕ) : ℝ :=
+  if t.val = 3 then widthR * (gate m + gate (m+1)) / 2^m else 0
+
+theorem prepaid_nonneg (t : RecTag) (m : ℕ) : 0 ≤ prepaid t m := by
+  unfold prepaid
+  split
+  · have := gate_nonneg m
+    have := gate_nonneg (m+1)
+    have := widthR_pos
+    positivity
+  · exact le_rfl
+
+theorem prepaid_zero {t : RecTag} {m : ℕ} (h : t.val ≠ 3 ∨ m + 1 < 71) : prepaid t m = 0 := by
+  unfold prepaid
+  split
+  · have hm : m + 1 < 71 := by omega
+    rw [gate, gate, ite_eq_right (by omega), ite_eq_right (by omega)]
+    simp
+  · rfl
+
+theorem prepaid_children (t : RecTag) (m : ℕ) (ht : t.val < 2 → m < 40) :
+    prepaid (Paired.tagAfter m t false) (m+1) + prepaid (Paired.tagAfter m t true) (m+1) =
+      if t.val = 3 then widthR * (gate (m+1) + gate (m+2)) / 2^m else 0 := by
+  by_cases h3 : t.val = 3
+  · have hsame (b : Bool) : Paired.tagAfter m t b = t := by
+      apply Fin.ext
+      rw [tagAfter_val, ite_eq_right (by omega), ite_eq_right (by omega)]
+    rw [hsame, hsame, ite_eq_left h3, prepaid, ite_eq_left h3, pow_succ]
+    field_simp
+    ring
+  · have hz (b : Bool) : prepaid (Paired.tagAfter m t b) (m+1) = 0 := by
+      apply prepaid_zero
+      rw [tagAfter_val]
+      split_ifs <;> omega
+    rw [hz, hz, ite_eq_right h3, add_zero]
+
+/-- What the recurrence pays at one state covers the shell weight, less the part
+prepaid for this shell, plus the prepayment for the shell two steps on. -/
+theorem payment_covers (t : RecTag) (m q : ℕ) (r : RecResidue) (c : RecColumn) (hm : m ≤ 525) :
+    widthR * ((if t.val = 2 ∧ 72 ≤ m then 0 else
+        ((Recurrence.weights Recurrence.weightTable (Recurrence.phase m)
+          (if c.val = 57 then 27 else Recurrence.leastDigit (Recurrence.represented q c) r) : ℚ) : ℝ))
+        - (if t.val = 3 then gate m else 0) + (if t.val = 3 then gate (m+2) else 0)) ≤
+      (Paired.payment (Recurrence.weights Recurrence.weightTable)
+        (Paired.partneredAt Paired.partneredTable) t m q r c : ℝ) / (Recurrence.scale : ℝ) := by
+  let F : ℚ := Recurrence.weights Recurrence.weightTable (Recurrence.phase m)
+    (if c.val = 57 then 27 else Recurrence.leastDigit (Recurrence.represented q c) r)
+  let onTime : ℚ :=
+    if t.val = 2 ∧ 72 ≤ m then 0
+    else if t.val = 3 ∧ 71 ≤ m then max (F - Paired.partneredAt Paired.partneredTable m) 0
+    else F
+  let early : ℕ :=
+    if t.val = 3 ∧ 71 ≤ m + 2 ∧ m + 2 ≤ Recurrence.horizon then
+      Recurrence.roundUp (Paired.width * Paired.partneredAt Paired.partneredTable (m + 2) *
+        (Recurrence.scale : ℚ))
+    else 0
+  have hpay : Paired.payment (Recurrence.weights Recurrence.weightTable)
+      (Paired.partneredAt Paired.partneredTable) t m q r c =
+        Recurrence.roundUp (Paired.width * onTime * (Recurrence.scale : ℚ)) + early := rfl
+  have hscale : (0:ℝ) < (Recurrence.scale : ℝ) := by norm_num
+  have hround : widthR * (onTime : ℝ) * (Recurrence.scale : ℝ) ≤
+      (Recurrence.roundUp (Paired.width * onTime * (Recurrence.scale : ℚ)) : ℝ) := by
+    have h := Recurrence.le_roundUp (Paired.width * onTime * (Recurrence.scale : ℚ))
+    have h' := (Rat.cast_le (K := ℝ)).mpr h
+    push_cast at h'
+    rw [width_cast] at h'
+    exact_mod_cast h'
+  have hearly : widthR * (if t.val = 3 then gate (m+2) else 0) * (Recurrence.scale : ℝ) ≤
+      (early : ℝ) := by
+    by_cases h3 : t.val = 3 ∧ 71 ≤ m + 2 ∧ m + 2 ≤ Recurrence.horizon
+    · have he : early = Recurrence.roundUp (Paired.width *
+          Paired.partneredAt Paired.partneredTable (m + 2) * (Recurrence.scale : ℚ)) := by
+        simp only [early, ite_eq_left h3]
+      have h := Recurrence.le_roundUp (Paired.width *
+          Paired.partnered (m + 2) * (Recurrence.scale : ℚ))
+      have h' := (Rat.cast_le (K := ℝ)).mpr h
+      push_cast at h'
+      rw [width_cast] at h'
+      rw [he, ite_eq_left h3.1, gate, ite_eq_left ⟨h3.2.1, h3.2.2⟩, part,
+        Paired.partneredAt_eq (m+2) (by omega)]
+      exact_mod_cast h'
+    · have hg : (if t.val = 3 then gate (m+2) else 0) = 0 := by
+        by_cases ht : t.val = 3
+        · have hH : Recurrence.horizon = 525 := rfl
+          rw [ite_eq_left ht, gate, ite_eq_right (by omega)]
+        · rw [ite_eq_right ht]
+      rw [hg, mul_zero, zero_mul]
+      positivity
+  have hon : (if t.val = 2 ∧ 72 ≤ m then (0:ℝ) else (F:ℝ)) - (if t.val = 3 then gate m else 0) ≤
+      (onTime : ℝ) := by
+    by_cases h2 : t.val = 2 ∧ 72 ≤ m
+    · have h3 : ¬ t.val = 3 := by omega
+      simp only [onTime, ite_eq_left h2, ite_eq_right h3]
+      norm_num
+    · by_cases h3 : t.val = 3 ∧ 71 ≤ m
+      · have hP : ((Paired.partneredAt Paired.partneredTable m : ℚ) : ℝ) = gate m := by
+          rw [Paired.partneredAt_eq m (by omega), gate, ite_eq_left ⟨h3.2, hm⟩, part]
+        simp only [onTime, ite_eq_right h2, ite_eq_left h3, ite_eq_left h3.1]
+        push_cast
+        rw [hP]
+        exact le_max_left _ _
+      · have hg : (if t.val = 3 then gate m else 0) = 0 := by
+          by_cases ht : t.val = 3
+          · rw [ite_eq_left ht, gate, ite_eq_right (by omega)]
+          · rw [ite_eq_right ht]
+        simp only [onTime, ite_eq_right h2, ite_eq_right h3]
+        rw [hg, sub_zero]
+  have hmul := mul_le_mul_of_nonneg_left hon widthR_pos.le
+  have hmul' := mul_le_mul_of_nonneg_right hmul hscale.le
+  have hsum : widthR * ((if t.val = 2 ∧ 72 ≤ m then (0:ℝ) else (F:ℝ)) -
+      (if t.val = 3 then gate m else 0) + (if t.val = 3 then gate (m+2) else 0)) *
+        (Recurrence.scale : ℝ) ≤
+      (Recurrence.roundUp (Paired.width * onTime * (Recurrence.scale : ℚ)) : ℝ) + (early : ℝ) := by
+    linarith [hround, hearly, hmul']
+  rw [hpay, le_div_iff₀ hscale, Nat.cast_add]
+  exact hsum
+
+/-! ### The induction over the depth -/
+
+/-- A set of starts with shell length at least `m` splits by shell `m` and the next bit. -/
+theorem split_by_bit (U : Finset ℕ) (m : ℕ) (h : ∀ x ∈ U, m ≤ shellLength x) (f : ℕ → ℝ) :
+    (∑ x ∈ U, f x) =
+      (∑ x ∈ U.filter (fun x => m < shellLength x ∧ iterate m x % 2 = false.toNat), f x) +
+      (∑ x ∈ U.filter (fun x => m < shellLength x ∧ iterate m x % 2 = true.toNat), f x) +
+      (∑ x ∈ U.filter (fun x => shellLength x = m), f x) := by
+  let B := U.filter (fun x => shellLength x = m)
+  let child (b : Bool) := U.filter (fun x => m < shellLength x ∧ iterate m x % 2 = b.toNat)
+  have heq : U = (child false ∪ child true) ∪ B := by
+    ext x
+    simp only [child, B, mem_union, mem_filter, Bool.toNat_false, Bool.toNat_true]
+    constructor
+    · intro hx
+      have hm := h x hx
+      by_cases hEq : shellLength x = m
+      · exact Or.inr ⟨hx, hEq⟩
+      · have hlt := lt_of_le_of_ne hm (Ne.symm hEq)
+        by_cases hEven : iterate m x % 2 = 0
+        · exact Or.inl (Or.inl ⟨hx, hlt, hEven⟩)
+        · exact Or.inl (Or.inr ⟨hx, hlt, by omega⟩)
+    · tauto
+  have hdis₁ : Disjoint (child false) (child true) := by
+    apply Finset.disjoint_left.mpr
+    intro x hx hy
+    have he := (mem_filter.mp hx).2.2
+    have ho := (mem_filter.mp hy).2.2
+    change iterate m x % 2 = 0 at he
+    change iterate m x % 2 = 1 at ho
+    omega
+  have hdis₂ : Disjoint (child false ∪ child true) B := by
+    apply Finset.disjoint_left.mpr
+    intro x hx hy
+    have he := (mem_filter.mp hy).2
+    rcases mem_union.mp hx with h | h <;> have := (mem_filter.mp h).2.1 <;> omega
+  change _ = (∑ x ∈ child false, f x) + (∑ x ∈ child true, f x) + ∑ x ∈ B, f x
+  conv_lhs => rw [heq]
+  rw [sum_union hdis₂, sum_union hdis₁]
+
+/-- Partners whose own shell is `m` or `m + 1`: their tests have ended, and what
+they are owed was prepaid. -/
+theorem pending_bound {UN UB : Finset ℕ} {j m : ℕ} {t : RecTag} {r : RecResidue} {c : RecColumn}
+    {g : PGrid} (hG : Group UN UB j m t r c g) :
+    (∑ x ∈ UB.filter (fun x => shellLength x = m), recip x) ≤ gate m / 2^m ∧
+    (∑ x ∈ UB.filter (fun x => shellLength x = m+1), recip x) ≤ gate (m+1) / 2^m := by
+  have p_pow : (0:ℝ) < 2^m := by positivity
+  have facts (x : ℕ) (hx : x ∈ UB) :
+      27 ≤ x ∧ (x % 27 = 8 ∨ x % 27 = 26) ∧ 71 ≤ shellLength x ∧ shellLength x ≤ 525 := by
+    obtain ⟨hps, _, _⟩ := hG.partner x hx
+    exact ⟨(by decide : 27 ≤ floorValue).trans hps.1.2.2.2.1, hps.2.2.1, hps.2.1, hps.1.1⟩
+  constructor
+  · by_cases hne : (UB.filter (fun x => shellLength x = m)).Nonempty
+    swap
+    · rw [not_nonempty_iff_eq_empty.mp hne, sum_empty]
+      have := gate_nonneg m
+      positivity
+    obtain ⟨z, hz⟩ := hne
+    obtain ⟨hzU, hzm⟩ := mem_filter.mp hz
+    have hg : gate m = part m := by
+      have := facts z hzU
+      rw [gate, ite_eq_left (by omega)]
+    rw [hg]
+    apply partner_capacity_sum
+    · intro x hx
+      obtain ⟨hxU, hxm⟩ := mem_filter.mp hx
+      exact ⟨(facts x hxU).1, hxm, (facts x hxU).2.1⟩
+    · intro x hx y hy
+      exact hG.pre x (mem_union_right _ (mem_filter.mp hx).1) y
+        (mem_union_right _ (mem_filter.mp hy).1)
+  · let S := UB.filter (fun x => shellLength x = m+1)
+    change (∑ x ∈ S, recip x) ≤ _
+    by_cases hne : S.Nonempty
+    swap
+    · rw [not_nonempty_iff_eq_empty.mp hne, sum_empty]
+      have := gate_nonneg (m+1)
+      positivity
+    obtain ⟨z, hz⟩ := hne
+    obtain ⟨hzU, hzm⟩ := mem_filter.mp hz
+    have hg : gate (m+1) = part (m+1) := by
+      have := facts z hzU
+      rw [gate, ite_eq_left (by omega)]
+    have half (p : ℕ → Prop) [DecidablePred p]
+        (hp : ∀ x ∈ S.filter p, ∀ y ∈ S.filter p, iterate m x % 2 = iterate m y % 2) :
+        (∑ x ∈ S.filter p, recip x) ≤ part (m+1) / 2^(m+1) := by
+      apply partner_capacity_sum
+      · intro x hx
+        obtain ⟨hxU, hxm⟩ := mem_filter.mp (mem_filter.mp hx).1
+        exact ⟨(facts x hxU).1, hxm, (facts x hxU).2.1⟩
+      · intro x hx y hy i hi
+        by_cases h : i < m
+        · exact hG.pre x (mem_union_right _ (mem_filter.mp (mem_filter.mp hx).1).1) y
+            (mem_union_right _ (mem_filter.mp (mem_filter.mp hy).1).1) i h
+        · rw [show i = m by omega]
+          exact hp x hx y hy
+    have h0 := half (fun x => iterate m x % 2 = 0) (by
+      intro x hx y hy
+      rw [(mem_filter.mp hx).2, (mem_filter.mp hy).2])
+    have h1 := half (fun x => ¬ iterate m x % 2 = 0) (by
+      intro x hx y hy
+      have := (mem_filter.mp hx).2
+      have := (mem_filter.mp hy).2
+      omega)
+    rw [← sum_filter_add_sum_filter_not S (fun x => iterate m x % 2 = 0), hg]
+    have he : part (m+1) / 2^m = part (m+1) / 2^(m+1) + part (m+1) / 2^(m+1) := by
+      rw [pow_succ]
+      field_simp
+      ring
+    rw [he]
+    exact add_le_add h0 h1
+
+/-- A group that still holds a partner past its tests has tag 3. -/
+theorem pending_tag {UN UB : Finset ℕ} {j m : ℕ} {t : RecTag} {r : RecResidue} {c : RecColumn}
+    {g : PGrid} (hG : Group UN UB j m t r c g) {x : ℕ} (hx : x ∈ UB)
+    (hs : shellLength x < m + 2) : t.val = 3 := by
+  obtain ⟨hps, _, _⟩ := hG.partner x hx
+  rw [← (hG.common x (mem_union_right _ hx)).2.2.2]
+  exact partner_tag_late hps.2.2.2.1 (by have := hps.2.1; omega)
+
+noncomputable def raw (x : ℕ) : ℝ := recip x * widthR
+
+theorem paired_prefix_bound (j : ℕ) (n : ℕ) :
+    ∀ (m : ℕ) (UN UB : Finset ℕ) (t : RecTag) (r : RecResidue) (c : RecColumn) (g : PGrid),
+      m+n = Recurrence.horizon+1 → Group UN UB j m t r c g →
+      (∑ x ∈ UN, raw x) + (∑ x ∈ UB, raw x) ≤
+        (Paired.cell n t r c g : ℝ) / ((Recurrence.scale : ℝ)*2^m) + prepaid t m := by
+  have hH : Recurrence.horizon = 525 := rfl
+  induction n with
+  | zero =>
+    intro m UN UB t r c g hmn hG
+    have hN : UN = ∅ := by
+      apply Finset.eq_empty_iff_forall_notMem.mpr
+      intro x hx
+      obtain ⟨hns, hm, _⟩ := hG.normal x hx
+      have := hns.1.1
+      omega
+    have hB : UB = ∅ := by
+      apply Finset.eq_empty_iff_forall_notMem.mpr
+      intro x hx
+      obtain ⟨hps, hm, _⟩ := hG.partner x hx
+      have := hps.1.1
+      omega
+    rw [hN, hB, sum_empty, add_zero]
+    have := prepaid_nonneg t m
+    positivity
+  | succ n ih =>
+    intro m UN UB t r c g hmn hG
+    have hm525 : m ≤ 525 := by omega
+    have p_pow : (0:ℝ) < 2^m := by positivity
+    have hscale : (0:ℝ) < (Recurrence.scale : ℝ) := by norm_num
+    obtain ⟨pend0, pend1⟩ := pending_bound hG
+    by_cases htr : UN = ∅ ∧ ∀ x ∈ UB, shellLength x < m + 2
+    · -- No start is still being tested: only prepaid partners remain.
+      obtain ⟨hUN, hlate⟩ := htr
+      rw [hUN, sum_empty, zero_add]
+      have hcell : (0:ℝ) ≤ (Paired.cell (n+1) t r c g : ℝ) / ((Recurrence.scale : ℝ)*2^m) := by
+        positivity
+      by_cases hUB : UB.Nonempty
+      swap
+      · rw [not_nonempty_iff_eq_empty.mp hUB, sum_empty]
+        have := prepaid_nonneg t m
+        linarith
+      obtain ⟨z, hz⟩ := hUB
+      have ht3 : t.val = 3 := pending_tag hG hz (hlate z hz)
+      have hsplit : (∑ x ∈ UB, recip x) =
+          (∑ x ∈ UB.filter (fun x => shellLength x = m), recip x) +
+          ∑ x ∈ UB.filter (fun x => shellLength x = m+1), recip x := by
+        rw [← sum_filter_add_sum_filter_not UB (fun x => shellLength x = m)]
+        congr 1
+        apply sum_congr _ (fun _ _ => rfl)
+        ext x
+        simp only [mem_filter]
+        constructor
+        · rintro ⟨hx, hne⟩
+          have := hlate x hx
+          have := (hG.partner x hx).2.1
+          exact ⟨hx, by omega⟩
+        · rintro ⟨hx, he⟩
+          exact ⟨hx, by omega⟩
+      have hraw : (∑ x ∈ UB, raw x) = (∑ x ∈ UB, recip x) * widthR := by
+        unfold raw
+        rw [sum_mul]
+      have hpre : prepaid t m = widthR * (gate m + gate (m+1)) / 2^m := by
+        rw [prepaid, ite_eq_left ht3]
+      have hle : (∑ x ∈ UB, recip x) * widthR ≤ widthR * (gate m + gate (m+1)) / 2^m := by
+        rw [hsplit]
+        have h := mul_le_mul_of_nonneg_right (add_le_add pend0 pend1) widthR_pos.le
+        apply h.trans_eq
+        field_simp
+      rw [hraw, hpre]
+      linarith
+    · -- Some start is still being tested, so the state is live.
+      obtain ⟨z, hzU, hzg⟩ : ∃ z ∈ UN ∪ UB, Paired.GridCovers g (unrounded j m z) := by
+        by_cases hUN : UN = ∅
+        · have hex : ¬ ∀ x ∈ UB, shellLength x < m + 2 := fun h => htr ⟨hUN, h⟩
+          push Not at hex
+          obtain ⟨x, hx, hxs⟩ := hex
+          exact ⟨x, mem_union_right _ hx, (hG.partner x hx).2.2 hxs⟩
+        · obtain ⟨x, hx⟩ := nonempty_iff_ne_empty.mpr hUN
+          exact ⟨x, mem_union_left _ hx, (hG.normal x hx).2.2⟩
+      have hgn : g.val ≠ 0 := hzg.1
+      have hlen : Recurrence.horizon - n = m := by omega
+      have htlt : t.val < 2 → m < 40 := by
+        intro h2
+        exact wordTag_lt m z (by rw [(hG.common z hzU).2.2.2]; exact h2)
+      have htag : ¬ (t.val < 2 ∧ 40 ≤ Recurrence.horizon - n) := by
+        rintro ⟨h2, h40⟩
+        have := htlt h2
+        omega
+      have hh (b : Bool) := ih (m+1) _ _ _ _ _ _ (by omega) (group_child hG b)
+      have e0 := hh false
+      have e1 := hh true
+      rw [pow_succ, ← mul_assoc] at e0 e1
+      have hcs := Paired.cell_succ n t r c g htag
+      simp only [] at hcs
+      rw [hlen, ite_eq_right hgn] at hcs
+      -- The shell-m members of the group.
+      let BN := UN.filter (fun x => shellLength x = m)
+      let BB := UB.filter (fun x => shellLength x = m)
+      have hBdis : Disjoint BN BB := disjoint_filter_filter hG.disj
+      let F : ℚ := Recurrence.weights Recurrence.weightTable (Recurrence.phase m)
+        (if c.val = 57 then 27 else
+          Recurrence.leastDigit (Recurrence.represented (Recurrence.ref m) c) r)
+      have hcap : (∑ x ∈ BN ∪ BB, recip x) ≤ (F:ℝ) / 2^m := by
+        apply shell_capacity_sum
+        · intro x hx
+          have hxU : x ∈ UN ∪ UB ∧ shellLength x = m := by
+            rcases mem_union.mp hx with h | h
+            · exact ⟨mem_union_left _ (mem_filter.mp h).1, (mem_filter.mp h).2⟩
+            · exact ⟨mem_union_right _ (mem_filter.mp h).1, (mem_filter.mp h).2⟩
+          obtain ⟨hok, hr, hc, _⟩ := hG.common x hxU.1
+          exact ⟨hok, hxU.2, hr, hc⟩
+        · intro x hx y hy
+          have hmem (w : ℕ) (hw : w ∈ BN ∪ BB) : w ∈ UN ∪ UB := by
+            rcases mem_union.mp hw with h | h
+            · exact mem_union_left _ (mem_filter.mp h).1
+            · exact mem_union_right _ (mem_filter.mp h).1
+          exact hG.pre x (hmem x hx) y (hmem y hy)
+      have hdrop : t.val = 2 ∧ 72 ≤ m → (∑ x ∈ BN ∪ BB, recip x) = 0 := by
+        intro h2
+        have hBN : BN = ∅ := by
+          apply Finset.eq_empty_iff_forall_notMem.mpr
+          intro x hx
+          obtain ⟨hxU, hxm⟩ := mem_filter.mp hx
+          obtain ⟨hns, _, _⟩ := hG.normal x hxU
+          apply hns.2.2
+          have htx := (hG.common x (mem_union_left _ hxU)).2.2.2
+          exact ⟨by rw [hxm, htx]; exact h2.1, by rw [hxm]; exact h2.2⟩
+        have hBB : BB = ∅ := by
+          apply Finset.eq_empty_iff_forall_notMem.mpr
+          intro x hx
+          obtain ⟨hxU, hxm⟩ := mem_filter.mp hx
+          obtain ⟨hps, _, _⟩ := hG.partner x hxU
+          have htx := (hG.common x (mem_union_right _ hxU)).2.2.2
+          have := partner_tag hps.2.2.2.1 m
+          rw [htx] at this
+          omega
+        rw [hBN, hBB, union_empty, sum_empty]
+      have hshell : (∑ x ∈ BN, raw x) + (∑ x ∈ BB, raw x) ≤
+          widthR * (if t.val = 2 ∧ 72 ≤ m then (0:ℝ) else (F:ℝ)) / 2^m := by
+        rw [← sum_union hBdis]
+        have hraw : (∑ x ∈ BN ∪ BB, raw x) = (∑ x ∈ BN ∪ BB, recip x) * widthR := by
+          unfold raw
+          rw [sum_mul]
+        rw [hraw]
+        by_cases h2 : t.val = 2 ∧ 72 ≤ m
+        · rw [hdrop h2, ite_eq_left h2]
+          simp
+        · rw [ite_eq_right h2]
+          have h := mul_le_mul_of_nonneg_right hcap widthR_pos.le
+          apply h.trans_eq
+          field_simp
+      have hpay := payment_covers t m (Recurrence.ref m) r c hm525
+      have hkids := prepaid_children t m htlt
+      have hpre : prepaid t m = if t.val = 3 then widthR * (gate m + gate (m+1)) / 2^m else 0 := rfl
+      have hstar :
+          prepaid (Paired.tagAfter m t false) (m+1) + prepaid (Paired.tagAfter m t true) (m+1) +
+            ((∑ x ∈ BN, raw x) + (∑ x ∈ BB, raw x)) ≤
+          (Paired.payment (Recurrence.weights Recurrence.weightTable)
+            (Paired.partneredAt Paired.partneredTable) t m (Recurrence.ref m) r c : ℝ) /
+              ((Recurrence.scale : ℝ) * 2^m) + prepaid t m := by
+        have hdiv := div_le_div_of_nonneg_right hpay p_pow.le
+        rw [div_div] at hdiv
+        rw [hkids, hpre]
+        by_cases h3 : t.val = 3
+        · rw [ite_eq_left h3, ite_eq_left h3] at hdiv
+          rw [ite_eq_left h3, ite_eq_left h3]
+          have e : widthR * ((if t.val = 2 ∧ 72 ≤ m then (0:ℝ) else (F:ℝ)) - gate m + gate (m+2)) / 2^m
+              = widthR * (if t.val = 2 ∧ 72 ≤ m then (0:ℝ) else (F:ℝ)) / 2^m
+                - widthR * gate m / 2^m + widthR * gate (m+2) / 2^m := by ring
+          have e2 : widthR * (gate (m+1) + gate (m+2)) / 2^m =
+              widthR * gate (m+1) / 2^m + widthR * gate (m+2) / 2^m := by ring
+          have e3 : widthR * (gate m + gate (m+1)) / 2^m =
+              widthR * gate m / 2^m + widthR * gate (m+1) / 2^m := by ring
+          change widthR * ((if t.val = 2 ∧ 72 ≤ m then (0:ℝ) else (F:ℝ)) - gate m + gate (m+2)) / 2^m
+            ≤ _ at hdiv
+          rw [e] at hdiv
+          rw [e2, e3]
+          linarith
+        · rw [ite_eq_right h3, ite_eq_right h3] at hdiv
+          rw [ite_eq_right h3, ite_eq_right h3]
+          change widthR * ((if t.val = 2 ∧ 72 ≤ m then (0:ℝ) else (F:ℝ)) - 0 + 0) / 2^m ≤ _ at hdiv
+          rw [sub_zero, add_zero] at hdiv
+          linarith
+      have hsN := split_by_bit UN m (fun x hx => (hG.normal x hx).2.1) raw
+      have hsB := split_by_bit UB m (fun x hx => (hG.partner x hx).2.1) raw
+      have havg := average_charge (q := (Recurrence.scale : ℝ) * 2^m) (by positivity)
+        (Paired.cell n (Paired.tagAfter m t false) (Recurrence.residueAfter r false)
+          (Recurrence.columnAfter (Recurrence.ref (m+1) - Recurrence.ref m) c false)
+          (Paired.gridAfter r false g))
+        (Paired.cell n (Paired.tagAfter m t true) (Recurrence.residueAfter r true)
+          (Recurrence.columnAfter (Recurrence.ref (m+1) - Recurrence.ref m) c true)
+          (Paired.gridAfter r true g))
+        (Paired.payment (Recurrence.weights Recurrence.weightTable)
+          (Paired.partneredAt Paired.partneredTable) t m (Recurrence.ref m) r c)
+      rw [hcs, hsN, hsB]
+      linarith
+
 end CollatzGapSum
