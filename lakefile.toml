@@ -61,3 +61,15 @@ srcDir = "lean"
 [[lean_lib]]
 name = "Verified"
 srcDir = "lean"
+
+[[lean_lib]]
+name = "PairedRecurrence"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "PairedRecurrenceSound"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "PairedGapSum"
+srcDir = "lean"

@@ -16,7 +16,7 @@ set_option exponentiation.threshold 600
 open SkeletonA.CycleEscape (AboveInside)
 open SkeletonA.CycleEscape.LongLap (VerifiedBelowTwoPow71 gap)
 
-private def floorValue : ℕ := 2^71
+def floorValue : ℕ := 2^71
 
 /-- A primitive cycle indexed by its minimum and its first return time. -/
 structure ExtraCycle where
@@ -36,7 +36,7 @@ theorem mem_states (C : ExtraCycle) (n : ℕ) :
     n ∈ C.states ↔ ∃ i < C.period, iterate i C.minimum = n := by
   simp [states]
 
-private theorem reduce_iterate (C : ExtraCycle) (t : ℕ) :
+theorem reduce_iterate (C : ExtraCycle) (t : ℕ) :
     iterate t C.minimum = iterate (t % C.period) C.minimum := by
   have repeat_period (q : ℕ) : iterate (q * C.period) C.minimum = C.minimum := by
     induction q with
@@ -110,7 +110,7 @@ theorem disjoint_states {C D : ExtraCycle} (hne : C ≠ D) : Disjoint C.states D
   cases D
   simp_all
 
-private theorem odd_minimum (C : ExtraCycle) : C.minimum % 2 = 1 := by
+theorem odd_minimum (C : ExtraCycle) : C.minimum % 2 = 1 := by
   by_contra h
   have hev : C.minimum % 2 = 0 := by omega
   have s := C.lower (C.forward ((C.mem_states _).mpr ⟨0, C.period_pos, rfl⟩) 1)
@@ -152,14 +152,14 @@ theorem ancestor_floor (C : ExtraCycle) (verified : VerifiedBelowTwoPow71)
     change 1 < 1 at ht'
     omega
 
-private theorem unit_step {n : ℕ} (hu : n % 3 ≠ 0) : step n % 3 ≠ 0 := by
+theorem unit_step {n : ℕ} (hu : n % 3 ≠ 0) : step n % 3 ≠ 0 := by
   by_cases he : n % 2 = 0
   · have := CombinedWindows.two_mul_step_even n he
     omega
   · have := CombinedWindows.two_mul_step_odd n he
     omega
 
-private theorem unit_after_first (C : ExtraCycle) (i : ℕ) :
+theorem unit_after_first (C : ExtraCycle) (i : ℕ) :
     step (iterate i C.minimum) % 3 ≠ 0 := by
   induction i with
   | zero =>
@@ -184,17 +184,17 @@ theorem endpoint_quotient (m x : ℕ) : x / 2^m = iterate m x / 3^oddCount m x :
     Nat.div_eq_of_lt (residue_bound m _ (Nat.mod_lt _ (by positivity))), add_zero]
 
 /-- Each iterate permutes a finite forward-closed set on which the step is onto. -/
-private structure StepPermutes (A : Finset ℕ) : Prop where
+structure StepPermutes (A : Finset ℕ) : Prop where
   maps : Set.MapsTo step A A
   onto : Set.SurjOn step A A
 
-private theorem StepPermutes.iterate_maps {A : Finset ℕ} (h : StepPermutes A) (t : ℕ) :
+theorem StepPermutes.iterate_maps {A : Finset ℕ} (h : StepPermutes A) (t : ℕ) :
     Set.MapsTo (iterate t) A A := by
   induction t with
   | zero => exact fun _ hx => hx
   | succ t ih => exact fun _ hx => h.maps (ih hx)
 
-private theorem StepPermutes.iterate_onto {A : Finset ℕ} (h : StepPermutes A) (t : ℕ) :
+theorem StepPermutes.iterate_onto {A : Finset ℕ} (h : StepPermutes A) (t : ℕ) :
     Set.SurjOn (iterate t) A A := by
   induction t with
   | zero => exact fun x hx => ⟨x, hx, rfl⟩
@@ -204,11 +204,11 @@ private theorem StepPermutes.iterate_onto {A : Finset ℕ} (h : StepPermutes A) 
     obtain ⟨z, hz, hz'⟩ := ih hy
     exact ⟨z, hz, by rw [iterate, hz', hy']⟩
 
-private theorem StepPermutes.iterate_inj {A : Finset ℕ} (h : StepPermutes A) (t : ℕ) :
+theorem StepPermutes.iterate_inj {A : Finset ℕ} (h : StepPermutes A) (t : ℕ) :
     Set.InjOn (iterate t) A :=
   Finset.injOn_of_surjOn_of_card_le _ (h.iterate_maps t) (h.iterate_onto t) le_rfl
 
-private theorem StepPermutes.sum_iterate {A : Finset ℕ} (h : StepPermutes A) (t : ℕ)
+theorem StepPermutes.sum_iterate {A : Finset ℕ} (h : StepPermutes A) (t : ℕ)
     {R : Type*} [AddCommMonoid R] (f : ℕ → R) :
     (∑ n ∈ A, f (iterate t n)) = ∑ n ∈ A, f n := by
   rw [← sum_image (h.iterate_inj t)]
@@ -216,10 +216,10 @@ private theorem StepPermutes.sum_iterate {A : Finset ℕ} (h : StepPermutes A) (
   ext n
   exact mem_image.trans ⟨fun ⟨x, hx, e⟩ => e ▸ h.iterate_maps t hx, fun hn => h.iterate_onto t hn⟩
 
-private def shellLength (x : ℕ) : ℕ := Nat.log 2 (x / 27)
-private def endpoint (x : ℕ) : ℕ := iterate (shellLength x) x
+def shellLength (x : ℕ) : ℕ := Nat.log 2 (x / 27)
+def endpoint (x : ℕ) : ℕ := iterate (shellLength x) x
 
-private theorem leading_digit {x : ℕ} (hx : 27 ≤ x) :
+theorem leading_digit {x : ℕ} (hx : 27 ≤ x) :
     27 ≤ x / 2^shellLength x ∧ x / 2^shellLength x < 54 := by
   have hdiv : 0 < x / 27 := (Nat.le_div_iff_mul_le (by decide)).2 (by simpa using hx)
   have lo := Nat.pow_log_le_self 2 hdiv.ne'
@@ -235,20 +235,20 @@ private theorem leading_digit {x : ℕ} (hx : 27 ≤ x) :
     convert hi using 1
     ring
 
-private theorem oddCount_add (m n x : ℕ) :
+theorem oddCount_add (m n x : ℕ) :
     oddCount (m + n) x = oddCount m x + oddCount n (iterate m x) := by
   induction n with
   | zero => simp [oddCount]
   | succ n ih =>
     rw [Nat.add_succ, oddCount, oddCount, ih, iterate_add, Nat.add_assoc]
 
-private theorem oddCount_pos_of_odd {m x : ℕ} (hm : 0 < m) (hx : x % 2 = 1) :
+theorem oddCount_pos_of_odd {m x : ℕ} (hm : 0 < m) (hx : x % 2 = 1) :
     0 < oddCount m x := by
   obtain ⟨j, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hm.ne'
   rw [← Nat.one_add, oddCount_add]
   simp [oddCount, iterate, hx]
 
-private theorem endpoint_injective {A : Finset ℕ} (hA : StepPermutes A)
+theorem endpoint_injective {A : Finset ℕ} (hA : StepPermutes A)
     (floor : ∀ n ∈ A, 54 ≤ n) : Set.InjOn endpoint (A.filter (fun x => x % 2 = 1)) := by
   intro x hx y hy eq
   have hx' := mem_filter.mp (Finset.mem_coe.mp hx)
@@ -295,12 +295,12 @@ private theorem endpoint_injective {A : Finset ℕ} (hA : StepPermutes A)
     exact hA.iterate_inj m hx'.1 hy'.1 eq
   · exact (align hy'.1 hx'.1 hx'.2 h eq.symm he.symm).elim
 
-private noncomputable def recip (n : ℕ) : ℝ := 1 / n
-private noncomputable def oddRecip (n : ℕ) : ℝ := if n % 2 = 1 then recip n else 0
-private noncomputable def logCorrection (n : ℕ) : ℝ :=
+noncomputable def recip (n : ℕ) : ℝ := 1 / n
+noncomputable def oddRecip (n : ℕ) : ℝ := if n % 2 = 1 then recip n else 0
+noncomputable def logCorrection (n : ℕ) : ℝ :=
   if n % 2 = 1 then Real.log (1 + 1 / (3 * (n : ℝ))) else 0
 
-private theorem logCorrection_bounds {n : ℕ} (hn : 0 < n) :
+theorem logCorrection_bounds {n : ℕ} (hn : 0 < n) :
     0 ≤ logCorrection n ∧ logCorrection n ≤ oddRecip n / 3 := by
   have hn' : (0 : ℝ) < n := by exact_mod_cast hn
   unfold logCorrection oddRecip
@@ -312,7 +312,7 @@ private theorem logCorrection_bounds {n : ℕ} (hn : 0 < n) :
       linarith [show 1 / (3 * (n : ℝ)) = (1 / n) / 3 by ring]
   · simp
 
-private theorem log_step {n : ℕ} (hn : 0 < n) :
+theorem log_step {n : ℕ} (hn : 0 < n) :
     log (step n) - log n =
       (if n % 2 = 0 then 0 else log 3) - log 2 + logCorrection n := by
   have hr : (0 : ℝ) < n := by exact_mod_cast hn
@@ -332,7 +332,7 @@ private theorem log_step {n : ℕ} (hn : 0 < n) :
     simp [logCorrection, show n % 2 = 1 by omega]
     ring
 
-private theorem log_iterate (m x : ℕ) (hpos : ∀ i, 0 < iterate i x) :
+theorem log_iterate (m x : ℕ) (hpos : ∀ i, 0 < iterate i x) :
     log (iterate m x) - log x =
       (oddCount m x : ℝ) * log 3 - (m : ℝ) * log 2 +
         ∑ i ∈ range m, logCorrection (iterate i x) := by
@@ -345,19 +345,19 @@ private theorem log_iterate (m x : ℕ) (hpos : ∀ i, 0 < iterate i x) :
     by_cases he : iterate m x % 2 = 0 <;>
       simp only [he, ite_true, ite_false, Nat.cast_zero, Nat.cast_one] at inc ⊢ <;> linarith
 
-private noncomputable def potentialWeight (n : ℕ) : ℝ :=
+noncomputable def potentialWeight (n : ℕ) : ℝ :=
   if n % 9 = 2 ∨ n % 9 = 8 then 12 else 447/64
 
-private noncomputable def potential (n : ℕ) : ℝ := potentialWeight n * recip n
-private noncomputable def charge (x : ℕ) : ℝ := oddRecip x + potential x - potential (step x)
+noncomputable def potential (n : ℕ) : ℝ := potentialWeight n * recip n
+noncomputable def charge (x : ℕ) : ℝ := oddRecip x + potential x - potential (step x)
 
-private noncomputable def prefixReward (t x : ℕ) : ℝ :=
+noncomputable def prefixReward (t x : ℕ) : ℝ :=
   ∑ i ∈ range t, oddRecip (iterate i x)
 
-private noncomputable def prefixCharge (t x : ℕ) : ℝ :=
+noncomputable def prefixCharge (t x : ℕ) : ℝ :=
   prefixReward t x + potential x - potential (iterate t x)
 
-private theorem potential_bounds (x : ℕ) : 0 ≤ potential x ∧ potential x ≤ 12 := by
+theorem potential_bounds (x : ℕ) : 0 ≤ potential x ∧ potential x ≤ 12 := by
   have hr : 0 ≤ recip x ∧ recip x ≤ 1 := by
     cases x with
     | zero => norm_num [recip]
@@ -367,7 +367,7 @@ private theorem potential_bounds (x : ℕ) : 0 ≤ potential x ∧ potential x �
   unfold potential potentialWeight
   split <;> constructor <;> nlinarith [hr.1, hr.2]
 
-private theorem charge_succ (t x : ℕ) :
+theorem charge_succ (t x : ℕ) :
     prefixCharge (t + 1) x = charge x + prefixCharge t (step x) := by
   have shift (i : ℕ) : iterate (i + 1) x = iterate i (step x) := by
     rw [Nat.add_comm, iterate_add]
@@ -375,10 +375,10 @@ private theorem charge_succ (t x : ℕ) :
   simp only [prefixCharge, prefixReward, charge, sum_range_succ', shift, iterate.eq_1]
   ring
 
-private theorem prefixCharge_zero (x : ℕ) : prefixCharge 0 x = 0 := by
+theorem prefixCharge_zero (x : ℕ) : prefixCharge 0 x = 0 := by
   simp [prefixCharge, prefixReward, iterate]
 
-private theorem prefixCharge_bdd (x : ℕ) : BddBelow (Set.range (fun t => prefixCharge t x)) := by
+theorem prefixCharge_bdd (x : ℕ) : BddBelow (Set.range (fun t => prefixCharge t x)) := by
   refine ⟨-12, ?_⟩
   rintro _ ⟨t, rfl⟩
   have hr : 0 ≤ prefixReward t x := sum_nonneg fun i _ => by
@@ -387,12 +387,12 @@ private theorem prefixCharge_bdd (x : ℕ) : BddBelow (Set.range (fun t => prefi
   unfold prefixCharge
   linarith [(potential_bounds x).1, (potential_bounds (iterate t x)).2]
 
-private noncomputable def future (x : ℕ) : ℝ := sInf (Set.range fun t => prefixCharge t x)
+noncomputable def future (x : ℕ) : ℝ := sInf (Set.range fun t => prefixCharge t x)
 
-private theorem future_le (x t : ℕ) : future x ≤ prefixCharge t x :=
+theorem future_le (x t : ℕ) : future x ≤ prefixCharge t x :=
   csInf_le (prefixCharge_bdd x) ⟨t, rfl⟩
 
-private theorem future_eq (x : ℕ) : future x = min 0 (charge x + future (step x)) := by
+theorem future_eq (x : ℕ) : future x = min 0 (charge x + future (step x)) := by
   apply le_antisymm
   · apply le_min
     · simpa only [prefixCharge_zero] using future_le x 0
@@ -412,15 +412,15 @@ private theorem future_eq (x : ℕ) : future x = min 0 (charge x + future (step 
       exact (min_le_right _ _).trans (add_le_add_right (future_le (step x) t) _)
 
 /-- The nonnegative increments of the minimum of future partial charges. -/
-private noncomputable def credit (x : ℕ) : ℝ :=
+noncomputable def credit (x : ℕ) : ℝ :=
   charge x + future (step x) - future x
 
-private theorem credit_nonneg (x : ℕ) : 0 ≤ credit x := by
+theorem credit_nonneg (x : ℕ) : 0 ≤ credit x := by
   unfold credit
   rw [future_eq x]
   exact sub_nonneg.mpr (min_le_right _ _)
 
-private theorem credit_prefix {x : ℕ} (hx : 0 < credit x) (t : ℕ) :
+theorem credit_prefix {x : ℕ} (hx : 0 < credit x) (t : ℕ) :
     credit x ≤ prefixCharge (t + 1) x := by
   have h : 0 ≤ charge x + future (step x) := by
     by_contra! hn
@@ -430,7 +430,7 @@ private theorem credit_prefix {x : ℕ} (hx : 0 < credit x) (t : ℕ) :
   rw [credit, future_eq x, min_eq_left h, sub_zero, charge_succ]
   exact add_le_add_right (future_le (step x) t) _
 
-private theorem sum_credit {A : Finset ℕ} (hA : StepPermutes A) :
+theorem sum_credit {A : Finset ℕ} (hA : StepPermutes A) :
     (∑ x ∈ A, credit x) = ∑ x ∈ A, oddRecip x := by
   unfold credit charge
   simp only [sum_sub_distrib, sum_add_distrib]
@@ -441,16 +441,16 @@ private theorem sum_credit {A : Finset ℕ} (hA : StepPermutes A) :
   rw [h]
   ring
 
-private theorem odd_residue_step {x : ℕ} (ho : x % 2 = 1) (hu : x % 3 ≠ 0) :
+theorem odd_residue_step {x : ℕ} (ho : x % 2 = 1) (hu : x % 3 ≠ 0) :
     step x % 9 = 2 ∨ step x % 9 = 8 := by
   have eq := CombinedWindows.two_mul_step_odd x (by omega)
   omega
 
-private noncomputable def maxCharge : ℝ := 321/64
-private noncomputable def debit : ℝ := 1/64
-private noncomputable def slack : ℝ := 525 / (3 * (floorValue : ℝ))
+noncomputable def maxCharge : ℝ := 321/64
+noncomputable def debit : ℝ := 1/64
+noncomputable def slack : ℝ := 525 / (3 * (floorValue : ℝ))
 
-private theorem credit_active {x : ℕ} (hf : floorValue ≤ x) (hu : x % 3 ≠ 0)
+theorem credit_active {x : ℕ} (hf : floorValue ≤ x) (hu : x % 3 ≠ 0)
     (hc : 0 < credit x) :
     x % 2 = 1 ∧ (x % 9 = 2 ∨ x % 9 = 8) ∧ (x : ℝ) * credit x < maxCharge := by
   have hx : (172 : ℝ) ≤ x := by
@@ -501,9 +501,9 @@ private theorem credit_active {x : ℕ} (hf : floorValue ≤ x) (hu : x % 3 ≠ 
     unfold potentialWeight at hb
     split at hb <;> split at hb <;> linarith
 
-private noncomputable def ratio (t x : ℕ) : ℝ := (2 : ℝ)^t / 3^oddCount t x
+noncomputable def ratio (t x : ℕ) : ℝ := (2 : ℝ)^t / 3^oddCount t x
 
-private theorem ratio_eq (t x : ℕ) (hpos : ∀ i, 0 < iterate i x) :
+theorem ratio_eq (t x : ℕ) (hpos : ∀ i, 0 < iterate i x) :
     (x : ℝ) / iterate t x =
       ratio t x * exp (-(∑ i ∈ range t, logCorrection (iterate i x))) := by
   have hx : (0 : ℝ) < x := by exact_mod_cast hpos 0
@@ -514,12 +514,12 @@ private theorem ratio_eq (t x : ℕ) (hpos : ∀ i, 0 < iterate i x) :
     Real.log_exp, ratio, Real.log_div (by positivity) (by positivity), Real.log_pow, Real.log_pow]
   linarith [log_iterate t x hpos]
 
-private theorem recip_le_floor {x : ℕ} (h : floorValue ≤ x) :
+theorem recip_le_floor {x : ℕ} (h : floorValue ≤ x) :
     recip x ≤ 1 / (floorValue : ℝ) := by
   unfold recip
   exact one_div_le_one_div_of_le (by norm_num [floorValue]) (by exact_mod_cast h)
 
-private theorem logCorrection_le_floor {x : ℕ} (h : floorValue ≤ x) :
+theorem logCorrection_le_floor {x : ℕ} (h : floorValue ≤ x) :
     logCorrection x ≤ 1 / (3 * (floorValue : ℝ)) := by
   have hp : 0 < x := (by decide : 0 < floorValue).trans_le h
   have h' := (logCorrection_bounds hp).2
@@ -528,7 +528,7 @@ private theorem logCorrection_le_floor {x : ℕ} (h : floorValue ≤ x) :
   split at h' <;> linarith [show 1 / (3 * (floorValue : ℝ)) = (1 / floorValue) / 3 by ring,
     show 0 ≤ 1 / (floorValue : ℝ) by positivity]
 
-private theorem ratio_bounds (t x : ℕ) (ht : t ≤ 525) (hf : ∀ i, floorValue ≤ iterate i x) :
+theorem ratio_bounds (t x : ℕ) (ht : t ≤ 525) (hf : ∀ i, floorValue ≤ iterate i x) :
     (1 - slack) * ratio t x ≤ (x : ℝ) / iterate t x ∧
     (x : ℝ) / iterate t x ≤ ratio t x := by
   rw [ratio_eq t x (fun i => (by decide : 0 < floorValue).trans_le (hf i))]
@@ -549,30 +549,30 @@ private theorem ratio_bounds (t x : ℕ) (ht : t ≤ 525) (hf : ∀ i, floorValu
     linarith [Real.add_one_le_exp (-(∑ i ∈ range t, logCorrection (iterate i x)))]
   · exact mul_le_of_le_one_right hr (Real.exp_le_one_iff.mpr (neg_nonpos.mpr hsum))
 
-private noncomputable def prefixWeight (t x : ℕ) : ℝ :=
+noncomputable def prefixWeight (t x : ℕ) : ℝ :=
   ∑ i ∈ range t, if iterate i x % 2 = 1 then ratio i x else 0
 
-private noncomputable def layerEdge (j : ℕ) : ℝ := maxCharge * j / 24
+noncomputable def layerEdge (j : ℕ) : ℝ := maxCharge * j / 24
 
-private def viable (x j : ℕ) : Prop :=
+def viable (x j : ℕ) : Prop :=
   ∀ t, 0 < t → t ≤ shellLength x →
     (1 - slack) * potentialWeight (iterate t x) ≤
       (12 - layerEdge j + prefixWeight t x) / ratio t x
 
-private noncomputable def layerPayment (x j : ℕ) : ℝ := by
+noncomputable def layerPayment (x j : ℕ) : ℝ := by
   classical
   exact if viable x j then
     max 0 (layerEdge (j + 1) - max (layerEdge j) (debit * (1 - slack) * ratio (shellLength x) x))
     else 0
 
-private def AncestorsAboveFloor (x : ℕ) : Prop :=
+def AncestorsAboveFloor (x : ℕ) : Prop :=
   ∀ z, 0 < z → ∀ t, iterate t z = x → floorValue ≤ z
 
-private def EligibleStart (x : ℕ) : Prop :=
+def EligibleStart (x : ℕ) : Prop :=
   shellLength x ≤ 525 ∧ x % 2 = 1 ∧ (x % 9 = 2 ∨ x % 9 = 8) ∧
     AncestorsAboveFloor x ∧ AncestorsAboveFloor (endpoint x)
 
-private noncomputable def finiteAllowance : ℝ := 9601633043 / 137438953472
+noncomputable def finiteAllowance : ℝ := 9601633043 / 137438953472
 
 /-- Section 3's unrounded layer bound for finite sets of actual integer starts.
 `finiteCertificate_of_recurrenceBound` derives it from the rounded recurrence. -/
@@ -580,19 +580,19 @@ def FiniteCertificate : Prop :=
   ∀ A : Finset ℕ, (∀ x ∈ A, EligibleStart x) →
     (∑ x ∈ A, recip x * ∑ j ∈ range 24, layerPayment x j) ≤ finiteAllowance
 
-private abbrev RecResidue := Recurrence.Residue
-private abbrev RecColumn := Recurrence.Column
-private abbrev RecGrid := Recurrence.GridIndex
+abbrev RecResidue := Recurrence.Residue
+abbrev RecColumn := Recurrence.Column
+abbrev RecGrid := Recurrence.GridIndex
 
-private noncomputable def unrounded (j t x : ℕ) : ℝ :=
+noncomputable def unrounded (j t x : ℕ) : ℝ :=
   (12 - layerEdge j + prefixWeight t x) / ratio t x
 
-private theorem oddCount_step (t x : ℕ) (b : Bool) (hb : iterate t x % 2 = b.toNat) :
+theorem oddCount_step (t x : ℕ) (b : Bool) (hb : iterate t x % 2 = b.toNat) :
     oddCount (t+1) x = oddCount t x + b.toNat := by
   rw [oddCount, hb]
   cases b <;> rfl
 
-private theorem unrounded_step (j t x : ℕ) (b : Bool) (hb : iterate t x % 2 = b.toNat) :
+theorem unrounded_step (j t x : ℕ) (b : Bool) (hb : iterate t x % 2 = b.toNat) :
     unrounded j (t+1) x =
       if b then 3*(unrounded j t x + 1)/2 else unrounded j t x/2 := by
   have hp : 0 < ratio t x := by unfold ratio; positivity
@@ -612,24 +612,24 @@ private theorem unrounded_step (j t x : ℕ) (b : Bool) (hb : iterate t x % 2 = 
   cases b <;> simp only [Bool.false_eq_true, ite_false, ite_true, add_zero] <;> field_simp
   ring
 
-private theorem potential_cast {r : RecResidue} {y : ℕ} (hy : y % 9 = Recurrence.residue r) :
+theorem potential_cast {r : RecResidue} {y : ℕ} (hy : y % 9 = Recurrence.residue r) :
     (Recurrence.potential r : ℝ) = potentialWeight y := by
   have hr := Nat.mod_eq_of_lt (Recurrence.residue_lt r)
   by_cases h : Recurrence.residue r = 2 ∨ Recurrence.residue r = 8
   · simp [Recurrence.potential, Recurrence.active, hr, potentialWeight, hy, h]
   · simp [Recurrence.potential, Recurrence.active, hr, potentialWeight, hy, h]
 
-private theorem recurrence_slack_cast : (Recurrence.slack : ℝ) = slack := by
+theorem recurrence_slack_cast : (Recurrence.slack : ℝ) = slack := by
   norm_num [Recurrence.slack, slack, floorValue]
 
-private theorem viable_threshold {x j m : ℕ} (hv : viable x j) (hm : 0 < m)
+theorem viable_threshold {x j m : ℕ} (hv : viable x j) (hm : 0 < m)
     (hb : m ≤ shellLength x) {r : RecResidue} (hr : iterate m x % 9 = Recurrence.residue r) :
     ((Recurrence.potential r * (1-Recurrence.slack) : ℚ) : ℝ) ≤ unrounded j m x := by
   have h := hv m hm hb
   rw [Rat.cast_mul, Rat.cast_sub, Rat.cast_one, recurrence_slack_cast, potential_cast hr, mul_comm]
   exact h
 
-private theorem first_grid_covers {x j : ℕ} (hv : viable x j) (hm : 1 ≤ shellLength x)
+theorem first_grid_covers {x j : ℕ} (hv : viable x j) (hm : 1 ≤ shellLength x)
     (ho : x % 2 = 1) (ha : Recurrence.active x) :
     Recurrence.GridCovers (Recurrence.firstIndex j) (unrounded j 1 x) := by
   have h := unrounded_step j 0 x true ho
@@ -647,14 +647,14 @@ private theorem first_grid_covers {x j : ℕ} (hv : viable x j) (hm : 1 ≤ shel
   rw [← he]
   exact Recurrence.index_covers _ _ (by exact_mod_cast ht)
 
-private noncomputable def exactThickness (j x : ℕ) : ℝ :=
+noncomputable def exactThickness (j x : ℕ) : ℝ :=
   (Recurrence.thickness j (Recurrence.debitAt (shellLength x) (oddCount (shellLength x) x)) : ℝ)
 
-private theorem exactThickness_nonneg (j x : ℕ) : 0 ≤ exactThickness j x := by
+theorem exactThickness_nonneg (j x : ℕ) : 0 ≤ exactThickness j x := by
   unfold exactThickness
   exact Rat.cast_nonneg.mpr (le_max_left ..)
 
-private theorem payment_eq (x j : ℕ) :
+theorem payment_eq (x j : ℕ) :
     haveI := Classical.propDecidable
     layerPayment x j = if viable x j then exactThickness j x else 0 := by
   classical
@@ -666,13 +666,13 @@ private theorem payment_eq (x j : ℕ) :
     simp [Recurrence.layerEdge, Recurrence.layerCount, layerEdge, maxCharge, Recurrence.debit, debit, ratio]
   · rfl
 
-private def PrefixGroup (S : Finset ℕ) (j m : ℕ) (r : RecResidue) (c : RecColumn) (g : RecGrid) : Prop :=
+def PrefixGroup (S : Finset ℕ) (j m : ℕ) (r : RecResidue) (c : RecColumn) (g : RecGrid) : Prop :=
   (∀ x ∈ S, EligibleStart x ∧ viable x j ∧ m ≤ shellLength x ∧
     iterate m x % 9 = Recurrence.residue r ∧ Recurrence.ColumnCovers m c (oddCount m x) ∧
     Recurrence.GridCovers g (unrounded j m x)) ∧
   (∀ x ∈ S, ∀ y ∈ S, DivergenceVerification.SameParityPrefix m x y)
 
-private theorem group_next {A : Finset ℕ} {j m : ℕ} {r : RecResidue} {c : RecColumn} {g : RecGrid}
+theorem group_next {A : Finset ℕ} {j m : ℕ} {r : RecResidue} {c : RecColumn} {g : RecGrid}
     (hA : PrefixGroup A j m r c g) (b : Bool) :
     PrefixGroup (A.filter fun x => m < shellLength x ∧ iterate m x % 2 = b.toNat) j (m+1)
       (Recurrence.residueAfter r b) (Recurrence.columnAfter (Recurrence.ref (m+1) - Recurrence.ref m) c b)
@@ -695,10 +695,10 @@ private theorem group_next {A : Finset ℕ} {j m : ℕ} {r : RecResidue} {c : Re
     · exact hA.2 x hxA y hyA t h
     · rw [show t = m by omega, hxb, hyb]
 
-private theorem eligible_floor {x : ℕ} (h : EligibleStart x) : floorValue ≤ x :=
+theorem eligible_floor {x : ℕ} (h : EligibleStart x) : floorValue ≤ x :=
   h.2.2.2.1 x (by have := h.2.1; omega) 0 rfl
 
-private theorem eligible_length_pos {x : ℕ} (h : EligibleStart x) : 1 ≤ shellLength x := by
+theorem eligible_length_pos {x : ℕ} (h : EligibleStart x) : 1 ≤ shellLength x := by
   have hb := (leading_digit ((by decide : 27 ≤ floorValue).trans (eligible_floor h))).2
   by_contra! h'
   rw [show shellLength x = 0 by omega, pow_zero, Nat.div_one] at hb
@@ -706,10 +706,10 @@ private theorem eligible_length_pos {x : ℕ} (h : EligibleStart x) : 1 ≤ shel
   have : 54 ≤ floorValue := by decide
   omega
 
-private theorem eligible_active {x : ℕ} (h : EligibleStart x) : Recurrence.active x := by
+theorem eligible_active {x : ℕ} (h : EligibleStart x) : Recurrence.active x := by
   simpa [Recurrence.active] using h.2.2.1
 
-private theorem first_group (A : Finset ℕ) (j : ℕ) (hA : ∀ x ∈ A, EligibleStart x) :
+theorem first_group (A : Finset ℕ) (j : ℕ) (hA : ∀ x ∈ A, EligibleStart x) :
     haveI := Classical.propDecidable
     PrefixGroup (A.filter (fun x => viable x j)) j 1 Recurrence.topResidue Recurrence.firstColumn
       (Recurrence.firstIndex j) := by
@@ -727,9 +727,9 @@ private theorem first_group (A : Finset ℕ) (j : ℕ) (hA : ∀ x ∈ A, Eligib
     rw [show t = 0 by omega]
     exact (hA x (mem_filter.mp hx).1).2.1.trans (hA y (mem_filter.mp hy).1).2.1.symm
 
-private noncomputable def rawPayment (j x : ℕ) : ℝ := recip x * exactThickness j x
+noncomputable def rawPayment (j x : ℕ) : ℝ := recip x * exactThickness j x
 
-private theorem grouped_payment {A : Finset ℕ} {j m : ℕ} {r : RecResidue} {c : RecColumn} {g : RecGrid}
+theorem grouped_payment {A : Finset ℕ} {j m : ℕ} {r : RecResidue} {c : RecColumn} {g : RecGrid}
     (hA : PrefixGroup A j m r c g) :
     (∑ x ∈ A.filter (fun x => shellLength x = m), rawPayment j x) ≤
       (Recurrence.payment (Recurrence.weights Recurrence.weightTable) j m (Recurrence.ref m) r c : ℝ) /
@@ -849,7 +849,7 @@ private theorem grouped_payment {A : Finset ℕ} {j m : ℕ} {r : RecResidue} {c
         _ = (T:ℝ)*(W:ℝ)*(Recurrence.scale:ℝ) := by field_simp
         _ ≤ _ := hh
 
-private theorem average_charge {q : ℝ} (hq : 0 < q) (e o p : ℕ) :
+theorem average_charge {q : ℝ} (hq : 0 < q) (e o p : ℕ) :
     (e:ℝ)/(q*2) + (o:ℝ)/(q*2) + (p:ℝ)/q ≤
       ((((e+o+1)/2 + p : ℕ)) : ℝ)/q := by
   push_cast
@@ -859,7 +859,7 @@ private theorem average_charge {q : ℝ} (hq : 0 < q) (e o p : ℕ) :
   rw [he]
   linarith [Recurrence.le_rounded_average e o]
 
-private theorem prefix_bound (j : ℕ) (n : ℕ) :
+theorem prefix_bound (j : ℕ) (n : ℕ) :
     ∀ (m : ℕ) (A : Finset ℕ) (r : RecResidue) (c : RecColumn) (g : RecGrid),
       m+n = Recurrence.horizon+1 → PrefixGroup A j m r c g →
       (∑ x ∈ A, rawPayment j x) ≤ (Recurrence.cell j n r c g : ℝ) / ((Recurrence.scale : ℝ)*2^m) := by
@@ -963,7 +963,7 @@ theorem finiteCertificate_of_recurrenceBound
   rw [← List.sum_toFinset _ (List.nodup_range (n := 24))]
   simp only [List.toFinset_range, Nat.cast_sum]
 
-private theorem viable_of_credit {x j : ℕ}
+theorem viable_of_credit {x j : ℕ}
     (hc : 0 < credit x) (hq : layerEdge j < (x : ℝ) * credit x)
     (ha : x % 9 = 2 ∨ x % 9 = 8)
     (hf : ∀ i, floorValue ≤ iterate i x) (hlen : shellLength x ≤ 525) :
@@ -998,9 +998,9 @@ private theorem viable_of_credit {x j : ℕ}
   rw [mul_sub, mul_add, hstart] at hp
   exact (le_div_iff₀ hr).2 (by linarith)
 
-private noncomputable def residual (x : ℕ) : ℝ := max 0 (credit x - debit * recip (endpoint x))
+noncomputable def residual (x : ℕ) : ℝ := max 0 (credit x - debit * recip (endpoint x))
 
-private theorem layer_sum_bound {q d : ℝ} (hq0 : 0 ≤ q) (hq : q ≤ maxCharge) (hd : 0 ≤ d)
+theorem layer_sum_bound {q d : ℝ} (hq0 : 0 ≤ q) (hq : q ≤ maxCharge) (hd : 0 ≤ d)
     (payment : ℕ → ℝ) (hn : ∀ j < 24, 0 ≤ payment j)
     (h : ∀ j < 24, layerEdge j < q →
       max 0 (layerEdge (j+1) - max (layerEdge j) d) ≤ payment j) :
@@ -1032,7 +1032,7 @@ private theorem layer_sum_bound {q d : ℝ} (hq0 : 0 ≤ q) (hq : q ≤ maxCharg
   rw [sum_range_sub f] at ht
   simpa [f, layerEdge, min_eq_left hq, min_eq_right hq0, max_eq_left (neg_nonpos.mpr hd)] using ht
 
-private theorem residual_le_layers {x : ℕ} (hc : 0 < credit x)
+theorem residual_le_layers {x : ℕ} (hc : 0 < credit x)
     (ha : x % 9 = 2 ∨ x % 9 = 8) (hq : (x : ℝ) * credit x ≤ maxCharge)
     (hf : ∀ i, floorValue ≤ iterate i x) (hlen : shellLength x ≤ 525) :
     residual x ≤ recip x * ∑ j ∈ range 24, layerPayment x j := by
@@ -1068,7 +1068,7 @@ private theorem residual_le_layers {x : ℕ} (hc : 0 < credit x)
 /-! The explicit occupation tail, using the common floor to bound the accumulated
 correction in the parity-word exponential moment. -/
 
-private theorem occupation_log_margin :
+theorem occupation_log_margin :
     (63/100 : ℝ) * log 3 + 1 / (3 * (floorValue : ℝ)) ≤ log 2 := by
   have hpow : (3 : ℝ)^63 * (1001/1000) ≤ 2^100 := by norm_num
   have hl := Real.log_le_log (by positivity) hpow
@@ -1082,7 +1082,7 @@ private theorem occupation_log_margin :
     simpa only [mul_comm _ (100 : ℝ), ← mul_div_assoc, mul_one] using hb.trans ha
   linarith only [hl, hc]
 
-private theorem sum_smallest_logs {A : Finset ℕ} (hf : ∀ x ∈ A, 0 < x)
+theorem sum_smallest_logs {A : Finset ℕ} (hf : ∀ x ∈ A, 0 < x)
     (B : ℕ) (hB : 0 < B) (U : Finset ℕ) (hU : U ⊆ A)
     (hc : U.card = (A.filter (fun x => x < B)).card) :
     (∑ x ∈ A.filter (fun x => x < B), log x) ≤ ∑ x ∈ U, log x := by
@@ -1108,7 +1108,7 @@ private theorem sum_smallest_logs {A : Finset ℕ} (hf : ∀ x ∈ A, 0 < x)
   rw [he] at h₂
   linarith
 
-private theorem odds_mean_lower {A : Finset ℕ} (hA : StepPermutes A)
+theorem odds_mean_lower {A : Finset ℕ} (hA : StepPermutes A)
     (hf : ∀ x ∈ A, floorValue ≤ x) (L : ℕ) :
     let S := A.filter (fun x => x < 2^L)
     (63/100 : ℝ) * L * S.card ≤ ∑ x ∈ S, (oddCount L x : ℝ) := by
@@ -1143,7 +1143,7 @@ private theorem odds_mean_lower {A : Finset ℕ} (hA : StepPermutes A)
   apply (mul_le_mul_iff_of_pos_right hl).mp
   linarith
 
-private theorem parity_weight_total (L : ℕ) (w : ℝ) :
+theorem parity_weight_total (L : ℕ) (w : ℝ) :
     (∑ r ∈ range (2^L), w^oddCount L r) = (1+w)^L := by
   induction L with
   | zero => simp [oddCount]
@@ -1167,14 +1167,14 @@ private theorem parity_weight_total (L : ℕ) (w : ℝ) :
       simp [h, h', pow_succ]
       ring
 
-private theorem occupation_log_base :
+theorem occupation_log_base :
     log (27/10) ≤ log (31/16) + (63/100 : ℝ) * log (17/10) := by
   have hpow : (27/10 : ℝ)^100 ≤ (31/16)^100 * (17/10)^63 := by norm_num
   have h := Real.log_le_log (by positivity) hpow
   rw [Real.log_mul (by positivity) (by positivity), Real.log_pow, Real.log_pow, Real.log_pow] at h
   linarith
 
-private theorem occupation_count {A : Finset ℕ} (hA : StepPermutes A)
+theorem occupation_count {A : Finset ℕ} (hA : StepPermutes A)
     (hf : ∀ x ∈ A, floorValue ≤ x) (L : ℕ) :
     ((A.filter (fun x => x < 2^L)).card : ℝ) ≤ (31/16 : ℝ)^L := by
   let S := A.filter (fun x => x < 2^L)
@@ -1220,7 +1220,7 @@ private theorem occupation_count {A : Finset ℕ} (hA : StepPermutes A)
     positivity
 
 
-private theorem shell_recip {A : Finset ℕ} (hA : StepPermutes A)
+theorem shell_recip {A : Finset ℕ} (hA : StepPermutes A)
     (hf : ∀ x ∈ A, floorValue ≤ x) (L : ℕ) :
     (∑ x ∈ A.filter (fun x => 2^L ≤ x ∧ x < 2^(L + 1)), recip x) ≤ 2 * (31/32 : ℝ)^(L + 1) := by
   let S := A.filter (fun x => 2^L ≤ x ∧ x < 2^(L + 1))
@@ -1240,7 +1240,7 @@ private theorem shell_recip {A : Finset ℕ} (hA : StepPermutes A)
       mul_le_mul_of_nonneg_right hc (by positivity)
     _ = _ := by rw [show (31/16 : ℝ) = (31/32) * 2 by norm_num, mul_pow, pow_succ (2 : ℝ) L]; field_simp
 
-private theorem tail_recip {A : Finset ℕ} (hA : StepPermutes A)
+theorem tail_recip {A : Finset ℕ} (hA : StepPermutes A)
     (hf : ∀ x ∈ A, floorValue ≤ x) :
     (∑ x ∈ A.filter (fun x => 2^525 ≤ x), recip x) ≤ 1024 / 2^25 := by
   let S (n : ℕ) := A.filter (fun x => (2:ℕ)^525 ≤ x ∧ x < 2^(525+n))
@@ -1295,15 +1295,15 @@ private theorem tail_recip {A : Finset ℕ} (hA : StepPermutes A)
     (show q < 1 by norm_num [q])]
   norm_num [q]
 
-private theorem shell_large {x : ℕ} (hx : 27 ≤ x) (h : ¬ shellLength x ≤ 525) :
+theorem shell_large {x : ℕ} (hx : 27 ≤ x) (h : ¬ shellLength x ≤ 525) :
     2^525 ≤ x := by
   have hlo := (Nat.le_div_iff_mul_le (by positivity)).mp (leading_digit hx).1
   have hpow : (2:ℕ)^525 ≤ 2^shellLength x := Nat.pow_le_pow_right (by decide) (by omega)
   omega
 
-private noncomputable def allToOddFactor : ℝ := 4/3 + 1 / (3 * (floorValue : ℝ))
+noncomputable def allToOddFactor : ℝ := 4/3 + 1 / (3 * (floorValue : ℝ))
 
-private theorem sum_recip_le {A : Finset ℕ} (hA : StepPermutes A)
+theorem sum_recip_le {A : Finset ℕ} (hA : StepPermutes A)
     (hf : ∀ x ∈ A, floorValue ≤ x) :
     (∑ x ∈ A, recip x) ≤ allToOddFactor * ∑ x ∈ A, oddRecip x := by
   have pointwise (x : ℕ) (hm : x ∈ A) :
@@ -1348,10 +1348,10 @@ private theorem sum_recip_le {A : Finset ℕ} (hA : StepPermutes A)
   rw [hperm, sub_self] at h
   exact sub_nonneg.mp h
 
-private noncomputable def tailAllowance : ℝ := 321/2097152
-private noncomputable def gapAllowance : ℝ := 10580237664102933069824/443902449389746650087423
+noncomputable def tailAllowance : ℝ := 321/2097152
+noncomputable def gapAllowance : ℝ := 10580237664102933069824/443902449389746650087423
 
-private theorem reciprocal_bound {A : Finset ℕ} (hA : StepPermutes A)
+theorem reciprocal_bound {A : Finset ℕ} (hA : StepPermutes A)
     (hances : ∀ x ∈ A, AncestorsAboveFloor x) (hu : ∀ x ∈ A, x % 3 ≠ 0)
     (certificate : FiniteCertificate) :
     (∑ x ∈ A, oddRecip x) / 3 ≤ gapAllowance := by
@@ -1460,7 +1460,7 @@ namespace ExtraCycle
 noncomputable def logGap (C : ExtraCycle) : ℝ :=
   gap C.period (oddCount C.period C.minimum)
 
-private theorem logGap_eq (C : ExtraCycle) : C.logGap = ∑ x ∈ C.states, logCorrection x := by
+theorem logGap_eq (C : ExtraCycle) : C.logGap = ∑ x ∈ C.states, logCorrection x := by
   have hpos (i : ℕ) : 0 < iterate i C.minimum := by
     have hm := C.lower (C.forward ((C.mem_states _).mpr ⟨0, C.period_pos, rfl⟩) i)
     exact (Nat.zero_lt_of_lt C.minimum_gt_one).trans_le hm
