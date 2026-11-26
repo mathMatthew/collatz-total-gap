@@ -56,7 +56,7 @@ This prints a pair containing the fraction `9601633043/137438953472` and `true`.
 
 The recurrence is defined in [`PairedRecurrence.lean`](lean/PairedRecurrence.lean) and its rounding and capacity lemmas are in [`PairedRecurrenceSound.lean`](lean/PairedRecurrenceSound.lean). The main theorem is `paired_total_gap_bound`. As with the paper's theorem, it assumes one rational inequality for the finite recurrence, `Paired.recurrenceBound ≤ 16321268271/274877906944`. Native Lean evaluates the recurrence to exactly that fraction; the Lean kernel has not evaluated it. The same fraction, and each of its 24 layer values, came first from an exact Python calculation (`scripts/total_gap_pairing_exact.py 512 32` in the research repository), which supplies only the number.
 
-To evaluate the paired recurrence with native Lean (about 14 minutes and 1.2 GB), first run `lake build`, then:
+To evaluate the paired recurrence with native Lean, first run `lake build`, then run the commands below. They take about 13 minutes and 1.2 GB. Roughly half of that time is the paper's own recurrence: the paired recurrence uses helper definitions from `GapSumRecurrence.lean`, and loading that compiled module evaluates its constants again, the paper's bound included. The result of that part is not used here.
 
 ```sh
 lean_bin=$(lake env sh -c 'unset -f lean; command -v lean')
