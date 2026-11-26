@@ -1101,4 +1101,295 @@ theorem paired_prefix_bound (j : ℕ) (n : ℕ) :
       rw [hcs, hsN, hsB]
       linarith
 
+/-! ### One layer -/
+
+theorem first_grid_covers_to {x j w : ℕ} (hv : viableTo w x j) (hw : 1 ≤ w)
+    (ho : x % 2 = 1) (ha : Recurrence.active x) :
+    Paired.GridCovers (Paired.firstIndex j) (unrounded j 1 x) := by
+  have h := unrounded_step j 0 x true ho
+  have hu : unrounded j 0 x = 12 - layerEdge j := by
+    simp [unrounded, ratio, oddCount, prefixWeight]
+  rw [hu] at h
+  have he : ((Recurrence.advance true (12 - Recurrence.layerEdge j) : ℚ) : ℝ) = unrounded j 1 x := by
+    rw [h]
+    simp only [Recurrence.advance, ite_true, Rat.cast_div, Rat.cast_mul, Rat.cast_add, Rat.cast_sub,
+      Rat.cast_ofNat]
+    unfold Recurrence.layerEdge layerEdge maxCharge Recurrence.layerCount
+    push_cast
+    ring
+  have ht := viableTo_threshold hv (by decide : 0 < 1) hw (Recurrence.first_residue ho ha)
+  rw [← he] at ht
+  rw [← he]
+  exact Paired.index_covers _ _ (by exact_mod_cast ht)
+
+theorem startOK_length_pos {x : ℕ} (h : StartOK x) : 1 ≤ shellLength x := by
+  have hfl := h.2.2.2.1
+  have hb := (leading_digit ((by decide : 27 ≤ floorValue).trans hfl)).2
+  by_contra! h'
+  rw [show shellLength x = 0 by omega, pow_zero, Nat.div_one] at hb
+  have : 54 ≤ floorValue := by decide
+  omega
+
+theorem first_group_paired (j : ℕ) (N B : Finset ℕ) (hN : ∀ x ∈ N, NormalStart j x)
+    (hB : ∀ x ∈ B, PartnerStart j x) (hd : Disjoint N B) :
+    Group N B j 1 Paired.firstTag Recurrence.topResidue Recurrence.firstColumn
+      (Paired.firstIndex j) := by
+  have hok (x : ℕ) (hx : x ∈ N ∪ B) : StartOK x := by
+    rcases mem_union.mp hx with h | h
+    · exact (hN x h).1
+    · exact (hB x h).1
+  have hact (x : ℕ) (hx : x ∈ N ∪ B) : Recurrence.active x := by
+    simpa [Recurrence.active] using (hok x hx).2.2.1
+  constructor
+  · intro x hx
+    have h := hN x hx
+    have hlen := startOK_length_pos h.1
+    exact ⟨h, hlen, first_grid_covers_to h.2.1 hlen h.1.2.1 (hact x (mem_union_left _ hx))⟩
+  · intro x hx
+    have h := hB x hx
+    have hlen := startOK_length_pos h.1
+    exact ⟨h, hlen, fun _ => first_grid_covers_to h.2.2.2.2 (by have := h.2.1; omega) h.1.2.1
+      (hact x (mem_union_right _ hx))⟩
+  · intro x hx
+    have ho := (hok x hx).2.1
+    refine ⟨hok x hx, Recurrence.first_residue ho (hact x hx), ?_, ?_⟩
+    · rw [oddCount_step 0 x true ho]
+      exact Recurrence.first_column_covers
+    · rw [wordTag_succ 0 x true ho]
+      rfl
+  · intro x hx y hy i hi
+    rw [show i = 0 by omega]
+    exact (hok x hx).2.1.trans (hok y hy).2.1.symm
+  · exact hd
+
+/-- The bound for one layer: the starts that are paid on time, and the partners of
+the dropped starts. -/
+theorem paired_layer_bound (j : ℕ) (N B : Finset ℕ) (hN : ∀ x ∈ N, NormalStart j x)
+    (hB : ∀ x ∈ B, PartnerStart j x) (hd : Disjoint N B) :
+    (∑ x ∈ N, raw x) + (∑ x ∈ B, raw x) ≤
+      (Paired.layerNumerator Paired.finalTable j : ℝ) / (2 * (Recurrence.scale : ℝ)) := by
+  have hp := paired_prefix_bound j Recurrence.horizon 1 N B _ _ _ _ (by decide)
+    (first_group_paired j N B hN hB hd)
+  have h0 : prepaid Paired.firstTag 1 = 0 := prepaid_zero (Or.inl (by decide))
+  rw [h0, add_zero, pow_one] at hp
+  rw [Paired.layerNumerator_eq, mul_comm (2:ℝ)]
+  exact hp
+
+/-! ### From the credit of a start to its layers -/
+
+theorem credit_term {x t : ℕ} (hc : 0 < credit x) (ha : x % 9 = 2 ∨ x % 9 = 8)
+    (hf : ∀ i, floorValue ≤ iterate i x) (ht : 0 < t) (ht525 : t ≤ 525) :
+    (x : ℝ) * credit x ≤ term t x := by
+  have hx : (0 : ℝ) < x := by exact_mod_cast (by decide : 0 < floorValue).trans_le (hf 0)
+  have hcredit : credit x ≤ prefixCharge t x := by
+    obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero ht.ne'
+    exact credit_prefix hc k
+  have hw : (0 : ℝ) ≤ potentialWeight (iterate t x) := (potentialWeight_bounds _).1
+  have hbound : (x : ℝ) * prefixReward t x ≤ prefixWeight t x := by
+    rw [prefixReward, mul_sum, prefixWeight]
+    apply sum_le_sum
+    intro i hi
+    by_cases ho : iterate i x % 2 = 1
+    · simp only [oddRecip, ho, ite_true, recip, mul_one_div]
+      exact (ratio_bounds i x ((mem_range.mp hi).le.trans ht525) hf).2
+    · simp [oddRecip, ho]
+  have hend : (1 - slack) * potentialWeight (iterate t x) * ratio t x ≤
+      (x : ℝ) * potential (iterate t x) := by
+    have h := mul_le_mul_of_nonneg_right (ratio_bounds t x ht525 hf).1 hw
+    unfold potential recip
+    convert h using 1 <;> ring
+  have hstart : (x : ℝ) * potential x = 12 := by
+    simp only [potential, potentialWeight, ha, ite_true, recip]
+    field_simp
+  have hp := mul_le_mul_of_nonneg_left hcredit hx.le
+  unfold prefixCharge at hp
+  rw [mul_sub, mul_add, hstart] at hp
+  unfold term
+  linarith
+
+/-- The thickness of layer `j` if `x` passes its tests over the first `w` steps. -/
+noncomputable def layerPay (w x j : ℕ) : ℝ := by
+  classical
+  exact if viableTo w x j then widthR else 0
+
+theorem layerPay_of {w x j : ℕ} (h : viableTo w x j) : layerPay w x j = widthR := by
+  classical
+  unfold layerPay
+  rw [ite_eq_left h]
+
+theorem layerPay_nonneg (w x j : ℕ) : 0 ≤ layerPay w x j := by
+  classical
+  unfold layerPay
+  split
+  · exact widthR_pos.le
+  · exact le_rfl
+
+theorem layerPay_eq (w x j : ℕ) :
+    haveI := Classical.propDecidable
+    layerPay w x j = if viableTo w x j then widthR else 0 := by
+  classical
+  unfold layerPay
+  congr
+
+theorem layers_cover {q : ℝ} (hq0 : 0 ≤ q) (hq : q ≤ maxCharge) (pay : ℕ → ℝ)
+    (hn : ∀ j < 24, 0 ≤ pay j) (h : ∀ j < 24, layerEdge j < q → widthR ≤ pay j) :
+    q ≤ ∑ j ∈ range 24, pay j := by
+  have hb := layer_sum_bound hq0 hq (le_refl (0:ℝ)) pay hn (fun j hj hjq => by
+    have h0 : 0 ≤ layerEdge j := by
+      unfold layerEdge maxCharge
+      positivity
+    have he : layerEdge (j+1) - max (layerEdge j) 0 = widthR := by
+      rw [max_eq_left h0]
+      unfold layerEdge widthR maxCharge
+      push_cast
+      ring
+    rw [he, max_eq_right widthR_pos.le]
+    exact h j hj hjq)
+  rw [sub_zero, max_eq_right hq0] at hb
+  exact hb
+
+theorem normal_credit {x : ℕ} (hc : 0 < credit x) (ha : x % 9 = 2 ∨ x % 9 = 8)
+    (hq : (x : ℝ) * credit x ≤ maxCharge) (hf : ∀ i, floorValue ≤ iterate i x)
+    (hlen : shellLength x ≤ 525) :
+    credit x ≤ recip x * ∑ j ∈ range 24, layerPay (shellLength x) x j := by
+  have hx : (0 : ℝ) < x := by exact_mod_cast (by decide : 0 < floorValue).trans_le (hf 0)
+  have hcov := layers_cover (mul_nonneg hx.le hc.le) hq (fun j => layerPay (shellLength x) x j)
+    (fun j _ => layerPay_nonneg _ _ _)
+    (fun j _ hj => (layerPay_of (viable_of_credit hc hj ha hf hlen)).ge)
+  rw [recip, one_div_mul_eq_div]
+  apply (le_div_iff₀ hx).mpr
+  rw [mul_comm]
+  exact hcov
+
+/-! ### A dropped start is paid for by its partner -/
+
+/-- The partner of a start: `(3a - 1)/4`. -/
+def partnerOf (a : ℕ) : ℕ := (3*a - 1)/4
+
+theorem shellLength_mono {x y : ℕ} (h : x ≤ y) : shellLength x ≤ shellLength y :=
+  Nat.log_mono_right (Nat.div_le_div_right h)
+
+theorem shell_lower {x m : ℕ} (h : 27 * 2^m ≤ x) : m ≤ shellLength x := by
+  have hi := Nat.lt_pow_succ_log_self (b := 2) (by decide) (x / 27)
+  change x / 27 < 2^(shellLength x + 1) at hi
+  by_contra hlt
+  have hpow : 2^(shellLength x + 1) ≤ 2^m := Nat.pow_le_pow_right (by decide) (by omega)
+  have hdiv : 2^m ≤ x / 27 := (Nat.le_div_iff_mul_le (by decide)).2 (by omega)
+  omega
+
+theorem partner_facts {A : Finset ℕ} (hA : StepPermutes A)
+    (hances : ∀ x ∈ A, AncestorsAboveFloor x)
+    {a : ℕ} (haA : a ∈ A) (hf : ∀ i, floorValue ≤ iterate i a) (hc : 0 < credit a)
+    (ha : a % 9 = 2 ∨ a % 9 = 8) (hq : (a : ℝ) * credit a ≤ maxCharge)
+    (hlen : shellLength a ≤ 525) (hd : Dropped a) :
+    4 * partnerOf a + 1 = 3 * a ∧ partnerOf a ∉ A ∧ StartOK (partnerOf a) ∧
+    71 ≤ shellLength (partnerOf a) ∧ (partnerOf a % 27 = 8 ∨ partnerOf a % 27 = 26) ∧
+    PartnerWord (partnerOf a) ∧
+    credit a ≤ recip (partnerOf a) *
+      ∑ j ∈ range 24, layerPay (shellLength (partnerOf a) - 2) (partnerOf a) j := by
+  obtain ⟨n, h4, h38, hn, hrun, e0, e1⟩ := (wordTag_shape a (shellLength a)).2.2 hd.1
+  obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
+  replace e1 : iterate (k+3) a % 2 = 0 := e1
+  have hk2 : 2 ≤ k := by omega
+  have hk36 : k ≤ 36 := by omega
+  -- The partner is an integer with 4b + 1 = 3a.
+  have hodd0 : a % 2 = 1 := hrun 0 (by omega)
+  have hodd1 : iterate 1 a % 2 = 1 := hrun 1 (by omega)
+  have es : 2 * iterate 1 a = 3 * a + 1 := CombinedWindows.two_mul_step_odd a (by omega)
+  set b := partnerOf a with hbdef
+  have hab : 4 * b + 1 = 3 * a := by
+    rw [hbdef, partnerOf]
+    omega
+  have hrunB := pair_run_odd hab hrun
+  obtain ⟨heB, hoB, h9, hjoin⟩ := pair_join (by omega) hab hrun e0 e1
+  have hword : PartnerWord b := ⟨k, hk2, hk36, hrunB, heB, hoB⟩
+  have hb27 : b % 27 = 8 ∨ b % 27 = 26 := by omega
+  have hbodd : b % 2 = 1 := hrunB 0 (by omega)
+  -- Sizes.
+  have hfa : floorValue ≤ a := hf 0
+  have ha27 : 27 * 2^72 ≤ a := by
+    have hlo := (Nat.le_div_iff_mul_le (by positivity)).mp
+      (leading_digit ((by decide : 27 ≤ floorValue).trans hfa)).1
+    have hpow : (2:ℕ)^72 ≤ 2^shellLength a := Nat.pow_le_pow_right (by decide) hd.2
+    calc 27 * 2^72 ≤ 27 * 2^shellLength a := Nat.mul_le_mul_left _ hpow
+      _ ≤ a := hlo
+  have hb27pow : 27 * 2^71 ≤ b := by
+    norm_num at ha27 ⊢
+    omega
+  have hshB : 71 ≤ shellLength b := shell_lower hb27pow
+  have hshBA : shellLength b ≤ shellLength a := shellLength_mono (by omega)
+  have hfb : floorValue ≤ b := by
+    have : floorValue = 2^71 := rfl
+    rw [this]
+    norm_num at hb27pow ⊢
+    omega
+  have hbQ : ((27 * 2^71 : ℕ) : ℚ) ≤ (b : ℚ) := by exact_mod_cast hb27pow
+  have hf32 : (Recurrence.floor : ℚ) * (3/2) < b := by
+    apply lt_of_lt_of_le _ hbQ
+    norm_num
+  have hgain : (Recurrence.floor : ℚ) * Recurrence.gain6 b ≤ b := by
+    have hg := Recurrence.gain6_le b
+    have hm := mul_le_mul_of_nonneg_left hg (show (0:ℚ) ≤ (Recurrence.floor : ℚ) by positivity)
+    apply hm.trans (le_trans _ hbQ)
+    norm_num
+  -- The partner's endpoint lies on a cycle, since the paths have joined.
+  have hend : AncestorsAboveFloor (endpoint b) := by
+    apply hances
+    have he : endpoint b = iterate (shellLength b - (k+2)) (iterate (k+4) a) := by
+      unfold endpoint
+      rw [← hjoin, ← iterate_add, Nat.add_sub_cancel' (by omega)]
+    rw [he]
+    exact hA.iterate_maps _ (hA.iterate_maps _ haA)
+  have hok : StartOK b := ⟨hshBA.trans hlen, hbodd, by omega, hfb, hf32, hgain, hend⟩
+  -- The partner is on no cycle: the join state would have two predecessors.
+  have hnot : b ∉ A := by
+    intro hbA
+    have hy : iterate (k+1) b ∈ A := hA.iterate_maps _ hbA
+    have hw : iterate (k+3) a ∈ A := hA.iterate_maps _ haA
+    have hstep : iterate 1 (iterate (k+1) b) = iterate 1 (iterate (k+3) a) := by
+      rw [← iterate_add, ← iterate_add]
+      exact hjoin
+    have heq := hA.iterate_inj 1 hy hw hstep
+    rw [heq] at hoB
+    omega
+  -- The credit of a against the layers of b.
+  have hx : (0 : ℝ) < a := by exact_mod_cast (by decide : 0 < floorValue).trans_le hfa
+  have hbpos : (0 : ℝ) < b := by exact_mod_cast (by decide : 0 < floorValue).trans_le hfb
+  have hQ0 : 0 ≤ (a : ℝ) * credit a := mul_nonneg hx.le hc.le
+  have hmax : maxCharge = 321/64 := rfl
+  have hterm (t : ℕ) (ht : 0 < t) (hts : t ≤ shellLength a) : (a : ℝ) * credit a ≤ term t a :=
+    credit_term hc ha hf ht (hts.trans hlen)
+  have hviable (j : ℕ) (hj : layerEdge j < 3/4 * ((a : ℝ) * credit a)) :
+      viableTo (shellLength b - 2) b j := by
+    apply viableTo_of_term
+    intro t ht hts
+    by_cases hearly : t ≤ k + 1
+    · have h5 := partner_early_term hk2 hrunB heB h9 ht hearly
+      linarith
+    · obtain ⟨i, rfl⟩ : ∃ i, t = k + 2 + i := ⟨t - (k+2), by omega⟩
+      rw [partner_late_term i hrun e0 e1 hrunB heB hoB hjoin]
+      have := hterm (k+4+i) (by omega) (by omega)
+      linarith
+  have hcov := layers_cover (q := 3/4 * ((a : ℝ) * credit a)) (by positivity) (by linarith)
+    (fun j => layerPay (shellLength b - 2) b j) (fun j _ => layerPay_nonneg _ _ _)
+    (fun j _ hj => (layerPay_of (hviable j hj)).ge)
+  have hbA : (b : ℝ) ≤ 3/4 * a := by
+    have h4 : (4 : ℝ) * b + 1 = 3 * a := by exact_mod_cast hab
+    linarith
+  have hcb : credit a * b ≤ 3/4 * ((a : ℝ) * credit a) := by
+    have := mul_le_mul_of_nonneg_left hbA hc.le
+    linarith
+  refine ⟨hab, hnot, hok, hshB, hb27, hword, ?_⟩
+  rw [recip, one_div_mul_eq_div]
+  apply (le_div_iff₀ hbpos).mpr
+  exact hcb.trans hcov
+
+theorem partnerOf_injOn {S : Finset ℕ}
+    (h : ∀ a ∈ S, 4 * partnerOf a + 1 = 3 * a) : Set.InjOn partnerOf S := by
+  intro x hx y hy e
+  have h1 := h x hx
+  have h2 := h y hy
+  rw [e] at h1
+  omega
+
 end CollatzGapSum
