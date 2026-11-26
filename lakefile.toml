@@ -1,6 +1,6 @@
 name = "total_gap"
 version = "0.1.0"
-defaultTargets = ["GapSum"]
+defaultTargets = ["GapSum", "PairedGapSum"]
 
 [leanOptions]
 warningAsError = true

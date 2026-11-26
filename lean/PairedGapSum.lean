@@ -1392,4 +1392,244 @@ theorem partnerOf_injOn {S : Finset ℕ}
   rw [e] at h1
   omega
 
+/-! ### The total -/
+
+noncomputable def pairedFinite : ℝ := 16321268271 / 274877906944
+noncomputable def pairedGap : ℝ := 5454447461 / 274877906944
+
+theorem recurrenceNumerator_eq :
+    (Paired.recurrenceNumerator : ℝ) =
+      ∑ j ∈ range 24, (Paired.layerNumerator Paired.finalTable j : ℝ) := by
+  have h : Paired.recurrenceNumerator =
+      ∑ j ∈ range 24, Paired.layerNumerator Paired.finalTable j := by
+    unfold Paired.recurrenceNumerator Paired.layerNumerators
+    rw [← List.sum_toFinset _ (List.nodup_range (n := Recurrence.layerCount))]
+    simp only [List.toFinset_range]
+  rw [h]
+  push_cast
+  rfl
+
+/-- The starts with positive credit and shell length at most 525 are covered by the
+paired recurrence. -/
+theorem paired_small {A : Finset ℕ} (hA : StepPermutes A)
+    (hances : ∀ x ∈ A, AncestorsAboveFloor x) (hf : ∀ x ∈ A, floorValue ≤ x)
+    (L : Finset ℕ)
+    (hL : ∀ x ∈ L, x ∈ A ∧ 0 < credit x ∧ shellLength x ≤ 525 ∧ x % 2 = 1 ∧
+      (x % 9 = 2 ∨ x % 9 = 8) ∧ (x : ℝ) * credit x ≤ maxCharge) :
+    (∑ x ∈ L, credit x) ≤ ((Paired.recurrenceBound : ℚ) : ℝ) := by
+  classical
+  let D := L.filter Dropped
+  let N := L.filter (fun x => ¬ Dropped x)
+  have hfi (x : ℕ) (hx : x ∈ L) (i : ℕ) : floorValue ≤ iterate i x :=
+    hf _ (hA.iterate_maps i (hL x hx).1)
+  have hD (a : ℕ) (ha : a ∈ D) :=
+    partner_facts hA hances (hL a (mem_filter.mp ha).1).1 (hfi a (mem_filter.mp ha).1)
+      (hL a (mem_filter.mp ha).1).2.1 (hL a (mem_filter.mp ha).1).2.2.2.2.1
+      (hL a (mem_filter.mp ha).1).2.2.2.2.2 (hL a (mem_filter.mp ha).1).2.2.1 (mem_filter.mp ha).2
+  have hinj : Set.InjOn partnerOf D := partnerOf_injOn (fun a ha => (hD a ha).1)
+  have hlayer (j : ℕ) (_ : j ∈ range 24) :
+      (∑ x ∈ N, recip x * layerPay (shellLength x) x j) +
+        (∑ a ∈ D, recip (partnerOf a) *
+          layerPay (shellLength (partnerOf a) - 2) (partnerOf a) j) ≤
+      (Paired.layerNumerator Paired.finalTable j : ℝ) / (2 * (Recurrence.scale : ℝ)) := by
+    let Nj := N.filter (fun x => viableTo (shellLength x) x j)
+    let Bj := (D.image partnerOf).filter (fun b => viableTo (shellLength b - 2) b j)
+    have e1 : (∑ x ∈ N, recip x * layerPay (shellLength x) x j) = ∑ x ∈ Nj, raw x := by
+      have hs : (∑ x ∈ Nj, raw x) =
+          ∑ x ∈ N, if viableTo (shellLength x) x j then raw x else 0 := sum_filter _ _
+      rw [hs]
+      apply sum_congr rfl
+      intro x _
+      rw [layerPay_eq]
+      by_cases hv : viableTo (shellLength x) x j <;> simp [hv, raw]
+    have e2 : (∑ a ∈ D, recip (partnerOf a) *
+        layerPay (shellLength (partnerOf a) - 2) (partnerOf a) j) = ∑ b ∈ Bj, raw b := by
+      have hs : (∑ b ∈ Bj, raw b) =
+          ∑ b ∈ D.image partnerOf, if viableTo (shellLength b - 2) b j then raw b else 0 :=
+        sum_filter _ _
+      rw [hs, sum_image hinj]
+      apply sum_congr rfl
+      intro a _
+      rw [layerPay_eq]
+      by_cases hv : viableTo (shellLength (partnerOf a) - 2) (partnerOf a) j <;> simp [hv, raw]
+    rw [e1, e2]
+    apply paired_layer_bound
+    · intro x hx
+      obtain ⟨hxN, hv⟩ := mem_filter.mp hx
+      obtain ⟨hxL, hnd⟩ := mem_filter.mp hxN
+      obtain ⟨hxA, _, hlen, ho, ha, _⟩ := hL x hxL
+      exact ⟨startOK_of_eligible ⟨hlen, ho, ha, hances x hxA,
+        hances _ (hA.iterate_maps (shellLength x) hxA)⟩, hv, hnd⟩
+    · intro b hb
+      obtain ⟨hbI, hv⟩ := mem_filter.mp hb
+      obtain ⟨a, haD, rfl⟩ := mem_image.mp hbI
+      obtain ⟨_, _, hok, hsh, h27, hword, _⟩ := hD a haD
+      exact ⟨hok, hsh, h27, hword, hv⟩
+    · apply Finset.disjoint_left.mpr
+      intro x hx hb
+      have hxA := (hL x (mem_filter.mp (mem_filter.mp hx).1).1).1
+      obtain ⟨a, haD, rfl⟩ := mem_image.mp (mem_filter.mp hb).1
+      exact (hD a haD).2.1 hxA
+  have hN : (∑ x ∈ N, credit x) ≤
+      ∑ x ∈ N, recip x * ∑ j ∈ range 24, layerPay (shellLength x) x j := by
+    apply sum_le_sum
+    intro x hx
+    have hxL := (mem_filter.mp hx).1
+    obtain ⟨_, hc, hlen, _, ha, hq⟩ := hL x hxL
+    exact normal_credit hc ha hq (hfi x hxL) hlen
+  have hDs : (∑ a ∈ D, credit a) ≤
+      ∑ a ∈ D, recip (partnerOf a) *
+        ∑ j ∈ range 24, layerPay (shellLength (partnerOf a) - 2) (partnerOf a) j := by
+    apply sum_le_sum
+    intro a ha
+    exact (hD a ha).2.2.2.2.2.2
+  have hsplit := sum_filter_add_sum_filter_not L Dropped credit
+  change (∑ x ∈ D, credit x) + (∑ x ∈ N, credit x) = _ at hsplit
+  rw [← hsplit]
+  have hsum := sum_le_sum hlayer
+  rw [sum_add_distrib, ← sum_div, ← recurrenceNumerator_eq] at hsum
+  have hbound : ((Paired.recurrenceBound : ℚ) : ℝ) =
+      (Paired.recurrenceNumerator : ℝ) / (2 * (Recurrence.scale : ℝ)) := by
+    unfold Paired.recurrenceBound
+    push_cast
+    rfl
+  rw [hbound]
+  have c1 : (∑ j ∈ range 24, ∑ x ∈ N, recip x * layerPay (shellLength x) x j) =
+      ∑ x ∈ N, recip x * ∑ j ∈ range 24, layerPay (shellLength x) x j := by
+    rw [sum_comm]
+    apply sum_congr rfl
+    intro x _
+    rw [mul_sum]
+  have c2 : (∑ j ∈ range 24, ∑ a ∈ D, recip (partnerOf a) *
+        layerPay (shellLength (partnerOf a) - 2) (partnerOf a) j) =
+      ∑ a ∈ D, recip (partnerOf a) *
+        ∑ j ∈ range 24, layerPay (shellLength (partnerOf a) - 2) (partnerOf a) j := by
+    rw [sum_comm]
+    apply sum_congr rfl
+    intro a _
+    rw [mul_sum]
+  rw [c1, c2] at hsum
+  linarith
+
+theorem paired_reciprocal_bound {A : Finset ℕ} (hA : StepPermutes A)
+    (hances : ∀ x ∈ A, AncestorsAboveFloor x) (hu : ∀ x ∈ A, x % 3 ≠ 0)
+    (h : Paired.recurrenceBound ≤ (16321268271 / 274877906944 : ℚ)) :
+    (∑ x ∈ A, oddRecip x) / 3 ≤ pairedGap := by
+  classical
+  have hf (x : ℕ) (hx : x ∈ A) : floorValue ≤ x := hances x hx x
+    (by
+      by_contra! hn
+      have hz : x = 0 := by omega
+      exact hu x hx (by simp [hz]))
+    0 rfl
+  let P := A.filter (fun x => 0 < credit x)
+  let L := P.filter (fun x => shellLength x ≤ 525)
+  let H := P.filter (fun x => ¬ shellLength x ≤ 525)
+  have fact {x : ℕ} (hx : x ∈ P) :
+      x % 2 = 1 ∧ (x % 9 = 2 ∨ x % 9 = 8) ∧ (x : ℝ) * credit x < maxCharge :=
+    credit_active (hf x (mem_filter.mp hx).1) (hu x (mem_filter.mp hx).1) (mem_filter.mp hx).2
+  have hsmall : (∑ x ∈ L, credit x) ≤ pairedFinite := by
+    have hcast := (Rat.cast_le (K := ℝ)).mpr h
+    push_cast at hcast
+    apply (paired_small hA hances hf L ?_).trans
+    · unfold pairedFinite
+      exact hcast
+    · intro x hx
+      have hp := (mem_filter.mp hx).1
+      exact ⟨(mem_filter.mp hp).1, (mem_filter.mp hp).2, (mem_filter.mp hx).2, (fact hp).1,
+        (fact hp).2.1, (fact hp).2.2.le⟩
+  have hlarge : (∑ x ∈ H, credit x) ≤ tailAllowance := by
+    have hsub : H ⊆ A.filter (fun x => 2^525 ≤ x) := by
+      intro x hx
+      have hxA := (mem_filter.mp (mem_filter.mp hx).1).1
+      exact mem_filter.mpr ⟨hxA, shell_large ((by decide : 27 ≤ floorValue).trans (hf x hxA))
+        (mem_filter.mp hx).2⟩
+    have hb : (∑ x ∈ H, recip x) ≤ 1024 / 2^25 :=
+      (sum_le_sum_of_subset_of_nonneg hsub (fun _ _ _ => by unfold recip; positivity)).trans
+        (tail_recip hA hf)
+    calc
+      _ ≤ ∑ x ∈ H, maxCharge * recip x := by
+        apply sum_le_sum
+        intro x hx
+        have hp := (mem_filter.mp hx).1
+        have hx' : (0 : ℝ) < x := by
+          exact_mod_cast (by decide : 0 < floorValue).trans_le (hf x (mem_filter.mp hp).1)
+        have hb : credit x ≤ maxCharge / (x : ℝ) := by
+          apply (le_div_iff₀ hx').mpr
+          exact (mul_comm _ _).le.trans (fact hp).2.2.le
+        unfold recip
+        rw [mul_one_div]
+        exact hb
+      _ ≤ _ := by
+        rw [← mul_sum]
+        exact (mul_le_mul_of_nonneg_left hb (by norm_num [maxCharge])).trans_eq
+          (by norm_num [maxCharge, tailAllowance])
+  have hsplit := sum_filter_add_sum_filter_not P (fun x => shellLength x ≤ 525) credit
+  change (∑ x ∈ L, credit x) + (∑ x ∈ H, credit x) = _ at hsplit
+  have hcredit : (∑ x ∈ A, credit x) = ∑ x ∈ P, credit x := by
+    unfold P
+    rw [sum_filter]
+    apply sum_congr rfl
+    intro x _
+    by_cases h : 0 < credit x
+    · simp [h]
+    · simp [le_antisymm (le_of_not_gt h) (credit_nonneg x)]
+  have hmain : (∑ x ∈ A, oddRecip x) ≤ pairedFinite + tailAllowance := by
+    rw [← sum_credit hA, hcredit, ← hsplit]
+    exact add_le_add hsmall hlarge
+  have hratio : (pairedFinite + tailAllowance) / 3 = pairedGap := by
+    norm_num [pairedFinite, tailAllowance, pairedGap]
+  rw [← hratio]
+  exact div_le_div_of_nonneg_right hmain (by norm_num)
+
+/-- The uniform rational bound for every finite collection of additional cycles. -/
+theorem paired_finite_gap_bound (verified : VerifiedBelowTwoPow71)
+    (h : Paired.recurrenceBound ≤ (16321268271 / 274877906944 : ℚ))
+    (cycles : Finset ExtraCycle) :
+    (∑ C ∈ cycles, C.logGap) ≤ (5454447461 / 274877906944 : ℝ) := by
+  let A := cycles.biUnion ExtraCycle.states
+  have hA : StepPermutes A := by
+    constructor
+    · intro x hx
+      obtain ⟨C, hC, hx'⟩ := mem_biUnion.mp hx
+      exact mem_biUnion.mpr ⟨C, hC, C.forward hx' 1⟩
+    · intro x hx
+      obtain ⟨C, hC, hx'⟩ := mem_biUnion.mp hx
+      obtain ⟨z, hz, hz'⟩ := C.onto hx'
+      exact ⟨z, mem_biUnion.mpr ⟨C, hC, hz⟩, hz'⟩
+  have hances (x : ℕ) (hx : x ∈ A) : AncestorsAboveFloor x := by
+    obtain ⟨C, _, hx'⟩ := mem_biUnion.mp hx
+    intro z hz t h
+    exact C.ancestor_floor verified hx' hz t h
+  have hu (x : ℕ) (hx : x ∈ A) : x % 3 ≠ 0 := by
+    obtain ⟨C, _, hx'⟩ := mem_biUnion.mp hx
+    exact C.unit hx'
+  have hdis : (cycles : Set ExtraCycle).PairwiseDisjoint ExtraCycle.states :=
+    fun _ _ _ _ h => ExtraCycle.disjoint_states h
+  simp only [ExtraCycle.logGap_eq, ← sum_biUnion hdis]
+  change (∑ x ∈ A, logCorrection x) ≤ pairedGap
+  apply le_trans _ (paired_reciprocal_bound hA hances hu h)
+  rw [div_eq_mul_inv, sum_mul]
+  apply sum_le_sum
+  intro x hx
+  obtain ⟨C, _, hx'⟩ := mem_biUnion.mp hx
+  simpa only [div_eq_mul_inv] using
+    (logCorrection_bounds ((Nat.zero_lt_of_lt C.minimum_gt_one).trans_le (C.lower hx'))).2
+
+/-- The sum of the logarithmic gaps of all additional positive cycles converges and
+is at most 5454447461/274877906944, which is below 0.0198431643. It assumes the
+verification below 2^71 and one rational comparison for the paired recurrence. -/
+theorem paired_total_gap_bound (verified : VerifiedBelowTwoPow71)
+    (h : Paired.recurrenceBound ≤ (16321268271 / 274877906944 : ℚ)) :
+    Summable ExtraCycle.logGap ∧
+      (∑' C : ExtraCycle, C.logGap) ≤ (5454447461 / 274877906944 : ℝ) ∧
+      (5454447461 / 274877906944 : ℝ) < 198431643 / 10000000000 := by
+  have hn : 0 ≤ ExtraCycle.logGap := fun C => C.logGap_pos.le
+  have hb := paired_finite_gap_bound verified h
+  exact ⟨summable_of_sum_le hn hb, Real.tsum_le_of_sum_le hn hb, by norm_num⟩
+
+#print axioms paired_layer_bound
+#print axioms partner_facts
+#print axioms paired_total_gap_bound
+
 end CollatzGapSum

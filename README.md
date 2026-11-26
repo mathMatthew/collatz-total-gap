@@ -45,3 +45,29 @@ LEAN_PATH="$tmpdir" "$lean_bin" --plugin="$tmpdir/libGapSumRecurrence.so" lean/C
 ```
 
 This prints a pair containing the fraction `9601633043/137438953472` and `true`. The evaluation uses Lean's compiler and runtime. The package does not include a runner for the earlier entry-by-entry comparison of the two implementations.
+
+## The finer grid with the pairing (not in the paper)
+
+[`PairedGapSum.lean`](lean/PairedGapSum.lean) proves a smaller bound, 5454447461/274877906944 (below 0.0198431643), under the same verification below 2^71. It is not part of the paper. Three things change in the finite recurrence:
+
+- the grid has 512 points per doubling and reaches 2^32;
+- there is no endpoint debit, so every layer has the same thickness;
+- a start `a` whose parity word begins with at least four odd steps and then two halvings is not paid for. The paths of `a` and `b = (3a - 1)/4` join, so `b` lies on no cycle, and `a` is paid for by `b`, whose tests stop two steps before its shell length.
+
+The recurrence is defined in [`PairedRecurrence.lean`](lean/PairedRecurrence.lean) and its rounding and capacity lemmas are in [`PairedRecurrenceSound.lean`](lean/PairedRecurrenceSound.lean). The main theorem is `paired_total_gap_bound`. As with the paper's theorem, it assumes one rational inequality for the finite recurrence, `Paired.recurrenceBound ≤ 16321268271/274877906944`. Native Lean evaluates the recurrence to exactly that fraction; the Lean kernel has not evaluated it. The same fraction, and each of its 24 layer values, came first from an exact Python calculation (`scripts/total_gap_pairing_exact.py 512 32` in the research repository), which supplies only the number.
+
+To evaluate the paired recurrence with native Lean (about 14 minutes and 1.2 GB), first run `lake build`, then:
+
+```sh
+lean_bin=$(lake env sh -c 'unset -f lean; command -v lean')
+leanc_bin=$(lake env sh -c 'unset -f leanc; command -v leanc')
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+"$lean_bin" --root=lean -o "$tmpdir/GapSumRecurrence.olean" -c "$tmpdir/GapSumRecurrence.c" lean/GapSumRecurrence.lean
+"$leanc_bin" -O3 -fPIC -shared -DLEAN_EXPORTING -o "$tmpdir/libGapSumRecurrence.so" "$tmpdir/GapSumRecurrence.c"
+LEAN_PATH="$tmpdir" "$lean_bin" --root=lean -o "$tmpdir/PairedRecurrence.olean" -c "$tmpdir/PairedRecurrence.c" lean/PairedRecurrence.lean
+"$leanc_bin" -O3 -fPIC -shared -DLEAN_EXPORTING -o "$tmpdir/libPairedRecurrence.so" "$tmpdir/PairedRecurrence.c"
+LEAN_PATH="$tmpdir" "$lean_bin" --plugin="$tmpdir/libGapSumRecurrence.so" --plugin="$tmpdir/libPairedRecurrence.so" lean/CheckPairedBound.lean
+```
+
+This prints the 24 layer numerators (each over 2^39), then a pair containing the fraction `16321268271/274877906944` and `true`.
