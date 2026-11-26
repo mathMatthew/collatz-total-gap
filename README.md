@@ -52,7 +52,7 @@ This prints a pair containing the fraction `9601633043/137438953472` and `true`.
 
 - the grid has 512 points per doubling and reaches 2^32;
 - there is no endpoint debit, so every layer has the same thickness;
-- a start `a` whose parity word begins with at least four odd steps and then two halvings is not paid for. The paths of `a` and `b = (3a - 1)/4` join, so `b` lies on no cycle, and `a` is paid for by `b`, whose tests stop two steps before its shell length.
+- a start `a` is not paid for directly when its shell length is at least 72 and its parity word begins with between 4 and 38 odd steps followed by two halvings. The paths of `a` and `b = (3a - 1)/4` join, so `b` lies on no cycle, and `a` is paid for by `b`, whose tests stop two steps before its shell length. Every other start is paid for as before.
 
 The recurrence is defined in [`PairedRecurrence.lean`](lean/PairedRecurrence.lean) and its rounding and capacity lemmas are in [`PairedRecurrenceSound.lean`](lean/PairedRecurrenceSound.lean). The main theorem is `paired_total_gap_bound`. As with the paper's theorem, it assumes one rational inequality for the finite recurrence, `Paired.recurrenceBound ≤ 16321268271/274877906944`. Native Lean evaluates the recurrence to exactly that fraction; the Lean kernel has not evaluated it. The same fraction, and each of its 24 layer values, came first from an exact Python calculation (`scripts/total_gap_pairing_exact.py 512 32` in the research repository), which supplies only the number.
 

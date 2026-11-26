@@ -35,8 +35,9 @@ def gridAfter (r : Residue) (odd : Bool) (g : GridIndex) : GridIndex :=
   else index (residueAfter r odd) (advance odd (gridValue g))
 
 /-- How the parity word begins. 0: only odd steps so far. 1: odd steps, then one
-halving. 2: at least four odd steps, then two halvings (the dropped starts).
-3: at least two odd steps, a halving, an odd step (their partners). 4: other. -/
+halving. 2: between 4 and 38 odd steps, then two halvings (dropped at shell
+lengths from 72). 3: between 2 and 38 odd steps, a halving, an odd step (this
+includes the partners). 4: other. -/
 abbrev Tag := Fin 5
 
 /-- The tag of a word of length `m + 1` from the tag of its first `m` bits.

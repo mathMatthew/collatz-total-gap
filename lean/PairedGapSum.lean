@@ -2,10 +2,11 @@ import GapSum
 import PairedRecurrenceSound
 
 /-! The total logarithmic gap with the finer grid, no endpoint debit, and the
-pairing of a start `a` whose parity word begins with at least four odd steps and
-two halvings with `b = (3a - 1)/4`.
+pairing of a start `a` with `b = (3a - 1)/4`.
 
-The paths of `a` and `b` join, so `b` is not in the union of the cycles. A dropped
+A start `a` is dropped when its shell length is at least 72 and its parity word
+begins with between 4 and 38 odd steps followed by two halvings (`Dropped`). The
+paths of `a` and `b` join, so `b` is not in the union of the cycles. A dropped
 `a` is paid for by `b`, with the tests of `b` stopped two steps early. -/
 open Finset Real
 open DivergenceVerification (step iterate iterate_add oddCount SameParityPrefix)
